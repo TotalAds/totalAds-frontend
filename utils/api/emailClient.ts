@@ -1596,6 +1596,7 @@ export interface SubscriptionInfo {
   dailyResetAt: string;
   status?: "active" | "paused" | "cancelled" | "expired" | "trial" | string;
   source?: string | null;
+  warmupEnabled?: boolean;
 }
 
 export const getSubscriptionInfo = async (): Promise<SubscriptionInfo> => {
@@ -1633,6 +1634,9 @@ export const getSubscriptionInfo = async (): Promise<SubscriptionInfo> => {
       dailyRemaining: Number(quota.remaining ?? d.dailyRemaining ?? 0),
       dailyResetAt: quota.resetAt || d.dailyResetAt || new Date().toISOString(),
       status: subscription.status || d.subscription?.status,
+      warmupEnabled: Boolean(
+        d.warmupEnabled ?? tier.warmupEnabled ?? false,
+      ),
       source: subscription.source || d.subscription?.source || null,
     };
   } catch (error: any) {
@@ -2505,6 +2509,59 @@ export const updateSendingAccount = async (
   const resp = await emailClient.patch(`/api/sending-accounts/${id}`, body);
   if (!resp.data?.success) {
     throw new Error(resp.data?.message || "Failed to update account");
+  }
+  return resp.data.data;
+};
+
+export interface SendingAccountWarmupActivityItem {
+  id: string;
+  direction: "sent" | "received";
+  peerEmail: string;
+  status: string;
+  replyCount: number;
+  inboxDetected: boolean;
+  spamDetected: boolean;
+  sendAt: string;
+  sentAt: string | null;
+  repliedAt: string | null;
+}
+
+export interface SendingAccountWarmupState {
+  eligible: boolean;
+  ineligibleReason: string | null;
+  enabled: boolean;
+  dailyLimit: number;
+  warmupAccountId: string | null;
+  status: string | null;
+  lastActivityAt: string | null;
+  summary: {
+    sentToday: number;
+    totalSent: number;
+    totalReplies: number;
+    inboxCount: number;
+    spamCount: number;
+    inboxRate: number;
+  };
+  recentActivity: SendingAccountWarmupActivityItem[];
+}
+
+export const getSendingAccountWarmup = async (
+  id: string,
+): Promise<SendingAccountWarmupState> => {
+  const resp = await emailClient.get(`/api/sending-accounts/${id}/warmup`);
+  if (!resp.data?.success) {
+    throw new Error(resp.data?.message || "Failed to load warmup status");
+  }
+  return resp.data.data;
+};
+
+export const updateSendingAccountWarmup = async (
+  id: string,
+  body: { enabled?: boolean; dailyLimit?: number },
+): Promise<SendingAccountWarmupState> => {
+  const resp = await emailClient.patch(`/api/sending-accounts/${id}/warmup`, body);
+  if (!resp.data?.success) {
+    throw new Error(resp.data?.message || "Failed to update warmup settings");
   }
   return resp.data.data;
 };

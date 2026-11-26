@@ -49,7 +49,7 @@ export function PrerequisitesModal({
         <div className="flex items-center gap-3 mb-6">
           <IconAlertCircle className="w-6 h-6 text-yellow-400" />
           <h2 className="text-2xl font-bold text-text-100">
-            Requirements Not Met
+            Mailbox warmer setup
           </h2>
         </div>
 
@@ -59,80 +59,31 @@ export function PrerequisitesModal({
           </div>
         ) : prerequisites ? (
           <div className="space-y-4 mb-6">
-            {/* Verified Domain */}
             <div className="flex items-start gap-3 p-4 bg-bg-300 rounded-lg">
-              {prerequisites.hasVerifiedDomain ? (
+              {prerequisites.hasConnectedWarmupMailbox ? (
                 <IconCheck className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
               ) : (
-                <IconX className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                <IconX className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
               )}
               <div className="flex-1">
-                <p className="font-medium text-text-100">Verified Domain</p>
+                <p className="font-medium text-text-100">Connected mailbox</p>
                 <p className="text-sm text-text-200 mt-1">
-                  {prerequisites.hasVerifiedDomain
-                    ? `You have ${prerequisites.verifiedDomains.length} verified domain(s)`
-                    : "You need at least one verified domain"}
+                  Connect Gmail, Outlook, Zoho, or SMTP+IMAP so the warmer can
+                  send, receive, and mark mail as read.
                 </p>
-                {!prerequisites.hasVerifiedDomain && (
-                  <Link
-                    href="/email/domains"
-                    className="text-sm text-brand-main hover:underline mt-2 inline-block"
-                  >
-                    Add Domain →
-                  </Link>
-                )}
+                <Link
+                  href="/email/warmup/connect"
+                  className="text-sm text-brand-main hover:underline mt-2 inline-block"
+                >
+                  Connect mailbox →
+                </Link>
               </div>
             </div>
 
-            {/* Verified Email */}
-            <div className="flex items-start gap-3 p-4 bg-bg-300 rounded-lg">
-              {prerequisites.hasVerifiedEmail ? (
-                <IconCheck className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
-              ) : (
-                <IconX className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-              )}
-              <div className="flex-1">
-                <p className="font-medium text-text-100">Verified Email</p>
-                <p className="text-sm text-text-200 mt-1">
-                  {prerequisites.hasVerifiedEmail
-                    ? "You have verified email(s) in your domain"
-                    : "You need at least one verified email in your domain"}
-                </p>
-                {!prerequisites.hasVerifiedEmail && (
-                  <Link
-                    href="/email/senders"
-                    className="text-sm text-brand-main hover:underline mt-2 inline-block"
-                  >
-                    Add Email →
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* Minimum Leads */}
-            <div className="flex items-start gap-3 p-4 bg-bg-300 rounded-lg">
-              {prerequisites.hasMinimumLeads ? (
-                <IconCheck className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
-              ) : (
-                <IconX className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-              )}
-              <div className="flex-1">
-                <p className="font-medium text-text-100">Minimum 100 Leads</p>
-                <p className="text-sm text-text-200 mt-1">
-                  {prerequisites.hasMinimumLeads
-                    ? `You have ${prerequisites.leadCount} leads`
-                    : `You have ${prerequisites.leadCount} leads, need 100`}
-                </p>
-                {!prerequisites.hasMinimumLeads && (
-                  <Link
-                    href="/email/leads"
-                    className="text-sm text-brand-main hover:underline mt-2 inline-block"
-                  >
-                    Add Leads →
-                  </Link>
-                )}
-              </div>
-            </div>
+            <p className="text-sm text-text-200">
+              SES domain and lead counts are optional for the warmer. Opt in
+              from your connected mailbox accounts when you are ready.
+            </p>
           </div>
         ) : null}
 
