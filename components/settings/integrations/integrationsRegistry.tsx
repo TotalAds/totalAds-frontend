@@ -1,14 +1,15 @@
 import {
-  IconBolt,
   IconCode,
   IconMessageChatbot,
   IconShieldCheck,
   IconSparkles,
   IconTerminal2,
+  // IconBolt, // temporarily hidden with LeadHub card
 } from "@tabler/icons-react";
 
 import DeveloperApiKeysCard from "@/components/developer/DeveloperApiKeysCard";
-import LeadhubIntegrationsCard from "@/components/settings/LeadhubIntegrationsCard";
+// Temporarily hide LeadHub integration from Settings → Integrations
+// import LeadhubIntegrationsCard from "@/components/settings/LeadhubIntegrationsCard";
 import ChatgptMcpPanel from "./panels/ChatgptMcpPanel";
 import ClaudeMcpPanel from "./panels/ClaudeMcpPanel";
 import McpApiKeysPanel from "./panels/McpApiKeysPanel";
@@ -82,15 +83,16 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     guide: INTEGRATION_GUIDES.reoon,
     panel: () => <ReoonPanel />,
   },
-  {
-    id: "leadhub",
-    name: "LeadHub Autopilot",
-    tagline: "Sync enriched leads and skip verification LeadHub already ran.",
-    category: "Data & deliverability",
-    icon: IconBolt,
-    tags: ["Lead sync", "Enrichment"],
-    requiresBillingRole: true,
-    guide: INTEGRATION_GUIDES.leadhub,
-    panel: () => <LeadhubIntegrationsCard embedded />,
-  },
+  // Temporarily hide LeadHub integration from the frontend
+  // {
+  //   id: "leadhub",
+  //   name: "LeadHub Autopilot",
+  //   tagline: "Sync enriched leads and skip verification LeadHub already ran.",
+  //   category: "Data & deliverability",
+  //   icon: IconBolt,
+  //   tags: ["Lead sync", "Enrichment"],
+  //   requiresBillingRole: true,
+  //   guide: INTEGRATION_GUIDES.leadhub,
+  //   panel: () => <LeadhubIntegrationsCard embedded />,
+  // },
 ];

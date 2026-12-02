@@ -93,8 +93,9 @@ const IntegrationsSection = () => {
       {!canManageBilling && (
         <p className="flex items-start gap-2.5 rounded-xl border border-brand-main/15 bg-bg-100/40 px-4 py-3 text-xs leading-relaxed text-text-400">
           <IconLock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-400" />
-          Reoon and LeadHub are managed by workspace owners and admins. Ask an admin
-          if you need one of them connected.
+          Reoon is managed by workspace owners and admins. Ask an admin
+          if you need it connected.
+          {/* LeadHub temporarily hidden from integrations UI */}
         </p>
       )}
 
