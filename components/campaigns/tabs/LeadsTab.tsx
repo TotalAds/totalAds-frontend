@@ -13,7 +13,7 @@ import {
   ChevronsRight,
   RefreshCw,
   Trash2,
-  Zap,
+  // Zap, // temporarily hidden with LeadHub Leads-tab UI
   AlertTriangle,
   RotateCcw,
 } from "lucide-react";
@@ -21,15 +21,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import RecipientSelectionModal from "@/components/campaign-builder/RecipientSelectionModal";
-import LeadhubAutopilotPanel from "@/components/campaign-builder/LeadhubAutopilotPanel";
+// Temporarily hide LeadHub from campaign Leads tab
+// import LeadhubAutopilotPanel from "@/components/campaign-builder/LeadhubAutopilotPanel";
 import {
   GoogleSheetsSourcePanel,
   type SheetSyncConfigState,
 } from "@/components/campaign-builder/GoogleSheetsSourcePanel";
 import { CampaignWebhookPanel } from "@/components/campaign-builder/CampaignWebhookPanel";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { BodyPortal } from "@/components/ui/BodyPortal";
-import { Button } from "@/components/ui/button";
+// import { BodyPortal } from "@/components/ui/BodyPortal"; // temporarily hidden with LeadHub modal
+// import { Button } from "@/components/ui/button"; // temporarily hidden with LeadHub modal
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -839,7 +840,7 @@ export function LeadsTab({
         </div>
       )}
 
-      {/* LeadHub — only when integration is connected */}
+      {/* Temporarily hide LeadHub from campaign Leads tab
       {leadhubStatusLoaded && leadhubConnected && (
         <div className="mb-6">
           {hasLeadhubImports ? (
@@ -949,6 +950,7 @@ export function LeadsTab({
           />
         </div>
       )}
+      */}
 
       <div className="mb-6 space-y-4">
         <GoogleSheetsSourcePanel
@@ -971,6 +973,7 @@ export function LeadsTab({
         />
       </div>
 
+          {/* Temporarily hide LeadHub enrichment choice modal
           {enrichmentChoiceOpen && enrichmentPreview && (
             <BodyPortal>
               <div
@@ -1063,6 +1066,7 @@ export function LeadsTab({
               </div>
             </BodyPortal>
           )}
+          */}
 
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
@@ -1072,6 +1076,7 @@ export function LeadsTab({
             {displayTotal > 0
               ? `${displayTotal.toLocaleString()} lead${displayTotal !== 1 ? "s" : ""} in this campaign`
               : "No leads added yet"}
+            {/* Temporarily hide LeadHub header stats
             {hasLeadhubImports && leadhubSummary.imported > displayTotal && (
               <span className="text-slate-400">
                 {" "}
@@ -1086,6 +1091,7 @@ export function LeadsTab({
                 )}
               </span>
             )}
+            */}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -1137,8 +1143,9 @@ export function LeadsTab({
             Add some leads to get started
           </h3>
           <p className="text-slate-500 max-w-sm text-sm leading-relaxed mb-8">
-            Use LeadHub Autopilot above to sync CRM leads, or upload a CSV / pick from
-            lead lists and filters.
+            {/* Use LeadHub Autopilot above to sync CRM leads, or upload a CSV / pick from
+            lead lists and filters. */}
+            Upload a CSV or pick from lead lists and filters.
           </p>
 
           {canModifyLeads && (
