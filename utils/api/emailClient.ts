@@ -3341,4 +3341,150 @@ export const recordLifecycleEvent = async (
   await emailClient.post("/api/lifecycle/events", { eventKey, metadata });
 };
 
+/** Unified inbox (Unibox) */
+export type InboxReplyCategory =
+  | "hot"
+  | "warm"
+  | "ooo"
+  | "not_interested"
+  | "unsubscribe"
+  | "other";
+
+export type InboxThreadSummary = {
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  leadId: string;
+  leadEmail: string;
+  leadName: string | null;
+  senderId: string;
+  senderEmail: string | null;
+  subject: string;
+  replyCategory: InboxReplyCategory;
+  categorySource: "auto" | "manual";
+  status: "open" | "closed";
+  isRead: boolean;
+  lastMessageAt: string | null;
+  lastInboundAt: string | null;
+  matchedSequenceStep: number | null;
+};
+
+export type InboxMessage = {
+  id: string;
+  direction: "inbound" | "outbound";
+  fromEmail: string;
+  toEmail: string;
+  subject: string;
+  bodyText: string | null;
+  bodyHtml: string | null;
+  inReplyTo?: string | null;
+  referencesHeader?: string | null;
+  rfcMessageId?: string | null;
+  sentAt: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+};
+
+export type InboxSequenceStep = {
+  id: string;
+  sequenceStepIndex: number;
+  subject: string;
+  status: string;
+  sentAt: string | null;
+  openedAt: string | null;
+  readAt: string | null;
+  clickedAt: string | null;
+  repliedAt: string | null;
+  bouncedAt: string | null;
+  isReplyStep: boolean;
+};
+
+export type InboxThreadDetail = {
+  thread: InboxThreadSummary & {
+    leadStatus: string | null;
+    senderDisplayName: string | null;
+    matchedQueueId: string | null;
+  };
+  messages: InboxMessage[];
+  sequenceTimeline: InboxSequenceStep[];
+};
+
+export const listInboxThreads = async (filters?: {
+  category?: string;
+  campaignId?: string;
+  senderId?: string;
+  unreadOnly?: boolean;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{
+  threads: InboxThreadSummary[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}> => {
+  const params = new URLSearchParams();
+  if (filters?.category && filters.category !== "all") {
+    params.set("category", filters.category);
+  }
+  if (filters?.campaignId) params.set("campaignId", filters.campaignId);
+  if (filters?.senderId) params.set("senderId", filters.senderId);
+  if (filters?.unreadOnly) params.set("unreadOnly", "true");
+  if (filters?.search) params.set("search", filters.search);
+  params.set("page", String(filters?.page || 1));
+  params.set("limit", String(filters?.limit || 50));
+
+  const response = await emailClient.get(
+    `/api/inbox/threads?${params.toString()}`,
+  );
+  return (
+    response.data?.data || {
+      threads: [],
+      pagination: { page: 1, limit: 50, total: 0, pages: 0 },
+    }
+  );
+};
+
+export const getInboxThread = async (
+  threadId: string,
+): Promise<InboxThreadDetail> => {
+  const response = await emailClient.get(`/api/inbox/threads/${threadId}`);
+  return response.data?.data;
+};
+
+export const markInboxThreadRead = async (
+  threadId: string,
+  isRead = true,
+): Promise<{ id: string; isRead: boolean }> => {
+  const response = await emailClient.post(
+    `/api/inbox/threads/${threadId}/read`,
+    { isRead },
+  );
+  return response.data?.data;
+};
+
+export const updateInboxThreadCategory = async (
+  threadId: string,
+  replyCategory: InboxReplyCategory,
+): Promise<{
+  id: string;
+  replyCategory: InboxReplyCategory;
+  categorySource: string;
+}> => {
+  const response = await emailClient.patch(
+    `/api/inbox/threads/${threadId}/category`,
+    { replyCategory },
+  );
+  return response.data?.data;
+};
+
+export const sendInboxReply = async (
+  threadId: string,
+  payload: { bodyText?: string; bodyHtml?: string; subject?: string },
+): Promise<{ message: InboxMessage }> => {
+  const response = await emailClient.post(
+    `/api/inbox/threads/${threadId}/reply`,
+    payload,
+  );
+  return response.data?.data;
+};
+
 export default emailClient;

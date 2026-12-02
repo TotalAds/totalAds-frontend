@@ -14,6 +14,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconCreditCard,
+  IconInbox,
   IconLayoutDashboard,
   IconMail,
   IconSettings,
@@ -122,6 +123,11 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
           name: "Leads",
           href: "/email/leads",
           icon: <IconUsers className="w-5 h-5" />,
+        },
+        {
+          name: "Inbox",
+          href: "/email/inbox",
+          icon: <IconInbox className="w-5 h-5" />,
         },
       ];
 
