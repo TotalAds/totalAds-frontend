@@ -228,7 +228,7 @@ export default function InboxPage() {
         </button>
       </div>
 
-      <WorkspaceRoleBanner />
+      <WorkspaceRoleBanner variant="viewer-action" className="mb-2" />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[220px_300px_minmax(0,1fr)]">
         {/* Filters */}
