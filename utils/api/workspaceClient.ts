@@ -81,6 +81,13 @@ export async function renameWorkspace(workspaceId: number, name: string) {
   return extractApiData(res);
 }
 
+export async function deleteWorkspace(workspaceId: number) {
+  const res = await apiClient.delete(`/workspaces/${workspaceId}`, {
+    headers: { "X-Workspace-Id": String(workspaceId) },
+  });
+  return extractApiData(res);
+}
+
 export async function switchWorkspace(workspaceId: number) {
   const res = await apiClient.post(`/workspaces/${workspaceId}/switch`);
   return extractApiData(res);

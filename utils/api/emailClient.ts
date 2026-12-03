@@ -126,9 +126,13 @@ emailClient.interceptors.request.use(
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
 
-    const workspaceId = getActiveWorkspaceId();
-    if (workspaceId) {
-      config.headers["X-Workspace-Id"] = workspaceId;
+    const existingWorkspaceHeader =
+      config.headers["X-Workspace-Id"] ?? config.headers["x-workspace-id"];
+    if (!existingWorkspaceHeader) {
+      const workspaceId = getActiveWorkspaceId();
+      if (workspaceId) {
+        config.headers["X-Workspace-Id"] = workspaceId;
+      }
     }
 
     // Add CSRF token for state-changing requests

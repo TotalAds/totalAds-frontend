@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -16,14 +17,26 @@ import { Input } from "@/components/ui/input";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import {
   createWorkspace,
+  deleteWorkspace,
   listBillingAccountWorkspaces,
   renameWorkspace,
 } from "@/utils/api/workspaceClient";
-import { IconBuilding, IconPlus, IconPencil } from "@tabler/icons-react";
+import {
+  IconBuilding,
+  IconPlus,
+  IconPencil,
+  IconTrash,
+} from "@tabler/icons-react";
 
 export default function WorkspacesSection() {
-  const { activeWorkspace, billingAccount, canCreateWorkspaces, refreshWorkspaces } =
-    useWorkspace();
+  const {
+    activeWorkspace,
+    billingAccount,
+    canCreateWorkspaces,
+    refreshWorkspaces,
+    workspaces,
+    switchWorkspace,
+  } = useWorkspace();
   const [list, setList] = useState<{ id: number; name: string; createdAt?: string }[]>(
     []
   );
@@ -32,11 +45,17 @@ export default function WorkspacesSection() {
   const [loading, setLoading] = useState(false);
   const [listLoading, setListLoading] = useState(true);
 
-  // States for renaming workspace
   const [renameOpen, setRenameOpen] = useState(false);
-  const [selectedWorkspace, setSelectedWorkspace] = useState<{ id: number; name: string } | null>(null);
+  const [selectedWorkspace, setSelectedWorkspace] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   const [renameName, setRenameName] = useState("");
   const [renameLoading, setRenameLoading] = useState(false);
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = async () => {
     setListLoading(true);
@@ -64,6 +83,10 @@ export default function WorkspacesSection() {
   const wsUsed = billingAccount?.workspacesUsed ?? list.length;
   const atLimit = wsMax > 0 && wsUsed >= wsMax;
   const wsPct = wsMax > 0 ? Math.min(100, Math.round((wsUsed / wsMax) * 100)) : 0;
+  const canDeleteAny = list.length > 1;
+
+  const isOwnerOf = (workspaceId: number) =>
+    workspaces.some((w) => w.id === workspaceId && w.isOwner);
 
   const handleCreate = async () => {
     setLoading(true);
@@ -97,10 +120,40 @@ export default function WorkspacesSection() {
       setRenameName("");
       await load();
       await refreshWorkspaces();
-    } catch (err: unknown) {
+    } catch {
       toast.error("Failed to rename workspace");
     } finally {
       setRenameLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!selectedWorkspace) return;
+    if (deleteConfirm.trim() !== selectedWorkspace.name) {
+      toast.error("Type the workspace name to confirm");
+      return;
+    }
+    setDeleteLoading(true);
+    try {
+      const deletedId = selectedWorkspace.id;
+      const wasActive = activeWorkspace?.id === deletedId;
+      const next = workspaces.find((w) => w.id !== deletedId);
+      await deleteWorkspace(deletedId);
+      toast.success("Workspace deleted");
+      setDeleteOpen(false);
+      setSelectedWorkspace(null);
+      setDeleteConfirm("");
+      await load();
+      if (wasActive && next) {
+        await switchWorkspace(next.id);
+      } else {
+        await refreshWorkspaces();
+      }
+    } catch (err: unknown) {
+      const ax = err as { response?: { data?: { message?: string } } };
+      toast.error(ax.response?.data?.message || "Failed to delete workspace");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -163,6 +216,7 @@ export default function WorkspacesSection() {
         <div className="grid gap-3 sm:grid-cols-2">
           {list.map((ws) => {
             const isActive = activeWorkspace?.id === ws.id;
+            const canDelete = canDeleteAny && isOwnerOf(ws.id);
             return (
               <div
                 key={ws.id}
@@ -173,7 +227,7 @@ export default function WorkspacesSection() {
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex min-w-0 items-start gap-3">
                     <div
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
                         isActive ? "bg-brand-main/15" : "bg-slate-100"
@@ -184,7 +238,9 @@ export default function WorkspacesSection() {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900">{ws.name}</p>
+                      <p className="truncate font-semibold text-slate-900">
+                        {ws.name}
+                      </p>
                       <p className="text-xs text-slate-500">ID {ws.id}</p>
                       {isActive && (
                         <span className="mt-2 inline-flex rounded-full bg-brand-main/15 px-2 py-0.5 text-xs font-medium text-brand-main">
@@ -193,18 +249,34 @@ export default function WorkspacesSection() {
                       )}
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-slate-400 hover:text-slate-600 hover:bg-slate-50 shrink-0"
-                    onClick={() => {
-                      setSelectedWorkspace(ws);
-                      setRenameName(ws.name);
-                      setRenameOpen(true);
-                    }}
-                  >
-                    <IconPencil className="h-4 w-4" />
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+                      onClick={() => {
+                        setSelectedWorkspace(ws);
+                        setRenameName(ws.name);
+                        setRenameOpen(true);
+                      }}
+                    >
+                      <IconPencil className="h-4 w-4" />
+                    </Button>
+                    {canDelete ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        onClick={() => {
+                          setSelectedWorkspace(ws);
+                          setDeleteConfirm("");
+                          setDeleteOpen(true);
+                        }}
+                      >
+                        <IconTrash className="h-4 w-4" />
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             );
@@ -249,8 +321,61 @@ export default function WorkspacesSection() {
             <Button variant="outline" onClick={() => setRenameOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleRename} disabled={renameLoading || !renameName.trim()}>
+            <Button
+              onClick={handleRename}
+              disabled={renameLoading || !renameName.trim()}
+            >
               {renameLoading ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) setDeleteConfirm("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete workspace</DialogTitle>
+            <DialogDescription className="text-left text-sm text-slate-600">
+              This permanently deletes campaigns, leads, senders, domains, inbox
+              threads, and other data in{" "}
+              <span className="font-semibold text-slate-800">
+                {selectedWorkspace?.name}
+              </span>
+              . This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-slate-500">
+              Type <span className="font-semibold text-slate-800">{selectedWorkspace?.name}</span>{" "}
+              to confirm
+            </p>
+            <Input
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              placeholder={selectedWorkspace?.name || "Workspace name"}
+              className="border-slate-200"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDelete()}
+              disabled={
+                deleteLoading ||
+                !selectedWorkspace ||
+                deleteConfirm.trim() !== selectedWorkspace.name
+              }
+            >
+              {deleteLoading ? "Deleting…" : "Delete workspace"}
             </Button>
           </DialogFooter>
         </DialogContent>
