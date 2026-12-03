@@ -1,14 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { toast } from "sonner";
 
 import InboxCategoryChip from "@/components/inbox/InboxCategoryChip";
+import InboxEmailMessage from "@/components/inbox/InboxEmailMessage";
+import InboxReplyModal from "@/components/inbox/InboxReplyModal";
 import {
   INBOX_CATEGORIES,
   formatRelativeTime,
-  plainPreview,
+  sequenceStepLabel,
 } from "@/components/inbox/inboxUtils";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import WorkspaceRoleBanner from "@/components/workspace/WorkspaceRoleBanner";
 import { useCanEdit } from "@/context/WorkspaceContext";
 import {
@@ -49,22 +64,144 @@ const EMPTY_FILTERS: FilterState = {
   search: "",
 };
 
+const LAYOUT_STORAGE_KEY = "leadsnipper.inbox.panel-widths.v1";
+const DEFAULT_FILTERS_W = 148;
+const DEFAULT_LIST_W = 300;
+const MIN_FILTERS_W = 120;
+const MAX_FILTERS_W = 240;
+const MIN_LIST_W = 220;
+const MAX_LIST_W = 480;
+
+function loadPanelWidths(): { filtersW: number; listW: number } {
+  if (typeof window === "undefined") {
+    return { filtersW: DEFAULT_FILTERS_W, listW: DEFAULT_LIST_W };
+  }
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (!raw) return { filtersW: DEFAULT_FILTERS_W, listW: DEFAULT_LIST_W };
+    const parsed = JSON.parse(raw) as { filtersW?: number; listW?: number };
+    return {
+      filtersW: clamp(
+        Number(parsed.filtersW) || DEFAULT_FILTERS_W,
+        MIN_FILTERS_W,
+        MAX_FILTERS_W,
+      ),
+      listW: clamp(
+        Number(parsed.listW) || DEFAULT_LIST_W,
+        MIN_LIST_W,
+        MAX_LIST_W,
+      ),
+    };
+  } catch {
+    return { filtersW: DEFAULT_FILTERS_W, listW: DEFAULT_LIST_W };
+  }
+}
+
+function clamp(n: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, n));
+}
+
+function ResizeHandle({
+  onDragStart,
+  label,
+}: {
+  onDragStart: (clientX: number) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      tabIndex={0}
+      onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+        onDragStart(e.clientX);
+      }}
+      className="group relative z-10 hidden w-1.5 shrink-0 cursor-col-resize bg-transparent lg:block"
+    >
+      <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-slate-200 transition group-hover:bg-sky-400 group-active:bg-sky-500" />
+    </div>
+  );
+}
+
 export default function InboxPage() {
   const canEdit = useCanEdit();
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [searchInput, setSearchInput] = useState("");
   const [threads, setThreads] = useState<InboxThreadSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<InboxThreadDetail | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [sending, setSending] = useState(false);
-  const [replyText, setReplyText] = useState("");
+  const [replyOpen, setReplyOpen] = useState(false);
   const [campaignOptions, setCampaignOptions] = useState<
     Array<{ id: string; name: string }>
   >([]);
   const [senderOptions, setSenderOptions] = useState<
     Array<{ id: string; email: string }>
   >([]);
+  const [filtersW, setFiltersW] = useState(DEFAULT_FILTERS_W);
+  const [listW, setListW] = useState(DEFAULT_LIST_W);
+  const dragRef = useRef<{
+    which: "filters" | "list";
+    startX: number;
+    startW: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const widths = loadPanelWidths();
+    setFiltersW(widths.filtersW);
+    setListW(widths.listW);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        LAYOUT_STORAGE_KEY,
+        JSON.stringify({ filtersW, listW }),
+      );
+    } catch {
+      /* ignore */
+    }
+  }, [filtersW, listW]);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const delta = e.clientX - drag.startX;
+      if (drag.which === "filters") {
+        setFiltersW(clamp(drag.startW + delta, MIN_FILTERS_W, MAX_FILTERS_W));
+      } else {
+        setListW(clamp(drag.startW + delta, MIN_LIST_W, MAX_LIST_W));
+      }
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, []);
+
+  const startDrag = (which: "filters" | "list", clientX: number) => {
+    dragRef.current = {
+      which,
+      startX: clientX,
+      startW: which === "filters" ? filtersW : listW,
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  };
 
   const loadThreads = useCallback(async () => {
     setLoadingList(true);
@@ -119,6 +256,15 @@ export default function InboxPage() {
   }, [loadThreads]);
 
   useEffect(() => {
+    const handle = window.setTimeout(() => {
+      setFilters((f) =>
+        f.search === searchInput ? f : { ...f, search: searchInput },
+      );
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [searchInput]);
+
+  useEffect(() => {
     void (async () => {
       try {
         const [campaignsRes, senders] = await Promise.all([
@@ -147,7 +293,7 @@ export default function InboxPage() {
   useEffect(() => {
     if (!selectedId) {
       setDetail(null);
-      setReplyText("");
+      setReplyOpen(false);
       return;
     }
     void loadDetail(selectedId);
@@ -158,17 +304,23 @@ export default function InboxPage() {
     [threads, selectedId],
   );
 
-  const handleSendReply = async () => {
-    if (!selectedId || !replyText.trim()) return;
+  const handleSendReply = async (payload: {
+    bodyHtml: string;
+    bodyText: string;
+  }) => {
+    if (!selectedId) return;
     if (!canEdit) {
       toast.error("Viewers cannot send replies");
       return;
     }
     setSending(true);
     try {
-      await sendInboxReply(selectedId, { bodyText: replyText.trim() });
+      await sendInboxReply(selectedId, {
+        bodyHtml: payload.bodyHtml,
+        bodyText: payload.bodyText,
+      });
       toast.success("Reply sent");
-      setReplyText("");
+      setReplyOpen(false);
       await loadDetail(selectedId);
       await loadThreads();
     } catch (error) {
@@ -209,42 +361,69 @@ export default function InboxPage() {
     }
   };
 
+  const viewActive = !filters.unreadOnly && filters.category === "all";
+  const unreadActive = filters.unreadOnly && filters.category === "all";
+
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-3 p-4 md:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Inbox</h1>
-          <p className="text-sm text-zinc-500">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 shrink-0">
+          <h1 className="text-xl font-semibold text-slate-900">Inbox</h1>
+          <p className="text-sm text-slate-500">
             Replies from connected sending accounts, tagged and ready to answer.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadThreads()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
-        >
-          <IconRefresh className="h-4 w-4" />
-          Refresh
-        </button>
+
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-2xl sm:justify-end">
+          <div className="relative min-w-0 flex-1">
+            <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search email or subject"
+              className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-800 outline-none transition focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-sky-100"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadThreads()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+          >
+            <IconRefresh className="h-4 w-4" />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
       </div>
 
-      <WorkspaceRoleBanner variant="viewer-action" className="mb-2" />
+      <WorkspaceRoleBanner variant="viewer-action" className="mb-0" />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-white lg:grid-cols-[220px_300px_minmax(0,1fr)]">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:flex-row"
+        style={
+          {
+            ["--inbox-filters-w" as string]: `${filtersW}px`,
+            ["--inbox-list-w" as string]: `${listW}px`,
+          } as Record<string, string>
+        }
+      >
         {/* Filters */}
-        <aside className="border-b border-zinc-200 p-3 lg:border-b-0 lg:border-r">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+        <aside className="flex min-h-0 w-full shrink-0 flex-col border-b border-slate-200 p-2 lg:w-[var(--inbox-filters-w)] lg:border-b-0">
+          <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             Views
           </p>
           <button
             type="button"
             onClick={() =>
-              setFilters((f) => ({ ...f, unreadOnly: false, category: "all" }))
+              setFilters((f) => ({
+                ...f,
+                unreadOnly: false,
+                category: "all",
+              }))
             }
-            className={`mb-1 flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${
-              !filters.unreadOnly && filters.category === "all"
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-700 hover:bg-zinc-50"
+            className={`mb-0.5 flex w-full items-center rounded-full px-2.5 py-1.5 text-left text-[13px] ${
+              viewActive
+                ? "bg-sky-100 font-semibold text-sky-900"
+                : "text-slate-700 hover:bg-slate-50"
             }`}
           >
             All replies
@@ -252,21 +431,25 @@ export default function InboxPage() {
           <button
             type="button"
             onClick={() =>
-              setFilters((f) => ({ ...f, unreadOnly: true, category: "all" }))
+              setFilters((f) => ({
+                ...f,
+                unreadOnly: true,
+                category: "all",
+              }))
             }
-            className={`mb-3 flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${
-              filters.unreadOnly
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-700 hover:bg-zinc-50"
+            className={`mb-2 flex w-full items-center rounded-full px-2.5 py-1.5 text-left text-[13px] ${
+              unreadActive
+                ? "bg-sky-100 font-semibold text-sky-900"
+                : "text-slate-700 hover:bg-slate-50"
             }`}
           >
             Unread only
           </button>
 
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             Categories
           </p>
-          <div className="space-y-0.5">
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
             {INBOX_CATEGORIES.filter((c) => c.id !== "all").map((cat) => (
               <button
                 key={cat.id}
@@ -278,10 +461,10 @@ export default function InboxPage() {
                     unreadOnly: false,
                   }))
                 }
-                className={`flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${
+                className={`flex w-full items-center rounded-full px-2.5 py-1.5 text-left text-[13px] ${
                   filters.category === cat.id
-                    ? "bg-zinc-100 font-medium text-zinc-900"
-                    : "text-zinc-600 hover:bg-zinc-50"
+                    ? "bg-slate-100 font-medium text-slate-900"
+                    : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 {cat.label}
@@ -289,15 +472,15 @@ export default function InboxPage() {
             ))}
           </div>
 
-          <div className="mt-4 space-y-2 border-t border-zinc-100 pt-3">
-            <label className="block text-xs font-medium text-zinc-500">
+          <div className="mt-2 space-y-2 border-t border-slate-100 px-1 pt-2">
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Campaign
               <select
                 value={filters.campaignId}
                 onChange={(e) =>
                   setFilters((f) => ({ ...f, campaignId: e.target.value }))
                 }
-                className="mt-1 w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-800"
+                className="mt-1 w-full truncate rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-800"
               >
                 <option value="">All campaigns</option>
                 {campaignOptions.map((c) => (
@@ -307,14 +490,14 @@ export default function InboxPage() {
                 ))}
               </select>
             </label>
-            <label className="block text-xs font-medium text-zinc-500">
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Inbox
               <select
                 value={filters.senderId}
                 onChange={(e) =>
                   setFilters((f) => ({ ...f, senderId: e.target.value }))
                 }
-                className="mt-1 w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm text-zinc-800"
+                className="mt-1 w-full truncate rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-800"
               >
                 <option value="">All inboxes</option>
                 {senderOptions.map((s) => (
@@ -327,30 +510,29 @@ export default function InboxPage() {
           </div>
         </aside>
 
+        <ResizeHandle
+          label="Resize filters panel"
+          onDragStart={(x) => startDrag("filters", x)}
+        />
+
         {/* Thread list */}
-        <section className="flex min-h-0 flex-col border-b border-zinc-200 lg:border-b-0 lg:border-r">
-          <div className="border-b border-zinc-100 p-2">
-            <div className="relative">
-              <IconSearch className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input
-                value={filters.search}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, search: e.target.value }))
-                }
-                placeholder="Search email or subject"
-                className="w-full rounded-md border border-zinc-200 py-1.5 pl-8 pr-2 text-sm outline-none focus:border-zinc-400"
-              />
-            </div>
+        <section className="flex min-h-0 w-full shrink-0 flex-col border-b border-slate-200 lg:w-[var(--inbox-list-w)] lg:border-b-0">
+          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
+            <p className="text-xs font-medium text-slate-500">
+              {loadingList
+                ? "Loading…"
+                : `${threads.length} conversation${threads.length === 1 ? "" : "s"}`}
+            </p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList ? (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-zinc-500">
+              <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
                 <IconLoader2 className="h-4 w-4 animate-spin" />
                 Loading…
               </div>
             ) : threads.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-zinc-500">
-                <IconInbox className="h-8 w-8 text-zinc-300" />
+              <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500">
+                <IconInbox className="h-8 w-8 text-slate-300" />
                 No replies yet. Connect inboxes and send campaigns to collect
                 replies here.
               </div>
@@ -362,36 +544,41 @@ export default function InboxPage() {
                     key={thread.id}
                     type="button"
                     onClick={() => setSelectedId(thread.id)}
-                    className={`block w-full border-b border-zinc-100 px-3 py-3 text-left transition-colors ${
-                      active ? "bg-zinc-50" : "hover:bg-zinc-50/70"
+                    className={`group block w-full border-b border-slate-100 px-3 py-2.5 text-left transition-colors ${
+                      active ? "bg-sky-50" : "bg-white hover:bg-slate-50"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p
-                          className={`truncate text-sm ${
-                            thread.isRead
-                              ? "font-medium text-zinc-700"
-                              : "font-semibold text-zinc-900"
-                          }`}
-                        >
-                          {thread.leadName || thread.leadEmail}
-                        </p>
-                        <p className="truncate text-xs text-zinc-500">
-                          {thread.subject || "(no subject)"}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-[11px] text-zinc-400">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p
+                        className={`min-w-0 truncate text-[13px] ${
+                          thread.isRead
+                            ? "font-medium text-slate-700"
+                            : "font-semibold text-slate-900"
+                        }`}
+                      >
+                        {thread.leadName || thread.leadEmail}
+                      </p>
+                      <span className="shrink-0 text-[11px] text-slate-400">
                         {formatRelativeTime(thread.lastMessageAt)}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <InboxCategoryChip category={thread.replyCategory} />
-                      <span className="truncate text-[11px] text-zinc-400">
-                        {thread.campaignName}
+                    <p
+                      className={`mt-0.5 truncate text-[13px] ${
+                        thread.isRead
+                          ? "font-normal text-slate-600"
+                          : "font-semibold text-slate-800"
+                      }`}
+                    >
+                      {thread.subject || "(no subject)"}
+                      <span className="font-normal text-slate-400">
+                        {" "}
+                        · {thread.campaignName}
                       </span>
+                    </p>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <InboxCategoryChip category={thread.replyCategory} />
                       {!thread.isRead ? (
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
                       ) : null}
                     </div>
                   </button>
@@ -401,193 +588,176 @@ export default function InboxPage() {
           </div>
         </section>
 
-        {/* Detail */}
-        <section className="flex min-h-0 flex-col">
+        <ResizeHandle
+          label="Resize conversation list"
+          onDragStart={(x) => startDrag("list", x)}
+        />
+
+        {/* Reading pane */}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
           {!selectedId ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-sm text-zinc-500">
-              <IconMailOpened className="h-8 w-8 text-zinc-300" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-sm text-slate-500">
+              <IconMailOpened className="h-8 w-8 text-slate-300" />
               Select a conversation to read and reply.
             </div>
           ) : loadingDetail || !detail ? (
-            <div className="flex flex-1 items-center justify-center gap-2 text-sm text-zinc-500">
+            <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-500">
               <IconLoader2 className="h-4 w-4 animate-spin" />
               Loading conversation…
             </div>
           ) : (
             <>
-              <header className="border-b border-zinc-100 px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-semibold text-zinc-900">
-                      {detail.thread.leadName || detail.thread.leadEmail}
-                    </h2>
-                    <p className="truncate text-sm text-zinc-500">
-                      {detail.thread.subject}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-400">
-                      {detail.thread.campaignName}
-                      {detail.thread.senderEmail
-                        ? ` · via ${detail.thread.senderEmail}`
-                        : ""}
-                      {detail.thread.matchedSequenceStep != null
-                        ? ` · replied on step ${Number(detail.thread.matchedSequenceStep) + 1}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <InboxCategoryChip category={detail.thread.replyCategory} />
-                    {canEdit ? (
-                      <select
-                        value={detail.thread.replyCategory}
-                        onChange={(e) =>
-                          void handleCategoryChange(
-                            e.target.value as InboxReplyCategory,
-                          )
-                        }
-                        className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-700"
-                      >
-                        {INBOX_CATEGORIES.filter((c) => c.id !== "all").map(
-                          (c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.label}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    ) : null}
-                  </div>
-                </div>
-              </header>
-
-              <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_240px]">
-                <div className="flex min-h-0 flex-col">
-                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-                    {detail.messages.map((message) => {
-                      const inbound = message.direction === "inbound";
-                      return (
-                        <div
-                          key={message.id}
-                          className={`rounded-lg border px-3 py-2.5 ${
-                            inbound
-                              ? "border-zinc-200 bg-white"
-                              : "border-emerald-100 bg-emerald-50/40"
-                          }`}
-                        >
-                          <div className="mb-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
-                            <span>
-                              {inbound ? "Lead" : "You"} · {message.fromEmail}
-                            </span>
-                            <span>
-                              {formatRelativeTime(
-                                message.receivedAt || message.sentAt,
-                              )}
-                            </span>
-                          </div>
-                          {message.bodyHtml ? (
-                            <div
-                              className="prose prose-sm max-w-none text-zinc-800"
-                              dangerouslySetInnerHTML={{
-                                __html: message.bodyHtml,
-                              }}
-                            />
-                          ) : (
-                            <pre className="whitespace-pre-wrap font-sans text-sm text-zinc-800">
-                              {message.bodyText ||
-                                plainPreview(
-                                  message.bodyText,
-                                  message.bodyHtml,
-                                ) ||
-                                "(empty)"}
-                            </pre>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="border-t border-zinc-100 p-3">
-                    <textarea
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      rows={4}
-                      disabled={!canEdit}
-                      placeholder={
-                        canEdit
-                          ? `Reply as ${detail.thread.senderEmail || "connected inbox"}…`
-                          : "Viewers cannot send replies"
-                      }
-                      className="w-full resize-none rounded-md border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400 disabled:bg-zinc-50"
-                    />
-                    <div className="mt-2 flex justify-end">
-                      <button
-                        type="button"
-                        disabled={!canEdit || sending || !replyText.trim()}
-                        onClick={() => void handleSendReply()}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-                      >
-                        {sending ? (
-                          <IconLoader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <IconSend className="h-4 w-4" />
-                        )}
-                        Send reply
-                      </button>
+              <div className="shrink-0 border-b border-slate-100">
+                <div className="flex items-center gap-3 px-5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h2 className="truncate text-lg font-normal text-slate-900">
+                        {detail.thread.subject || "(no subject)"}
+                      </h2>
+                      <InboxCategoryChip
+                        category={detail.thread.replyCategory}
+                      />
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => setReplyOpen(true)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sky-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+                  >
+                    <IconSend className="h-4 w-4" />
+                    Reply
+                  </button>
                 </div>
 
-                <aside className="hidden border-l border-zinc-100 p-3 xl:block">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                    Sequence
+                <Accordion
+                  type="single"
+                  collapsible
+                  defaultValue=""
+                  className="border-t border-slate-100"
+                >
+                  <AccordionItem value="details" className="border-b-0">
+                    <AccordionTrigger className="px-5 py-2.5 text-xs font-medium text-slate-500 hover:no-underline">
+                      Thread details ·{" "}
+                      {detail.thread.leadName || detail.thread.leadEmail}
+                      {detail.thread.campaignName
+                        ? ` · ${detail.thread.campaignName}`
+                        : ""}
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-3 px-5 pb-4">
+                      <div className="space-y-1 text-sm">
+                        <p className="text-slate-700">
+                          {detail.thread.leadName || detail.thread.leadEmail}
+                          {detail.thread.leadName ? (
+                            <span className="text-slate-400">
+                              {" "}
+                              &lt;{detail.thread.leadEmail}&gt;
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {detail.thread.campaignName}
+                          {detail.thread.senderEmail
+                            ? ` · via ${detail.thread.senderEmail}`
+                            : ""}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Lead status:{" "}
+                          <span className="font-medium text-slate-700">
+                            {detail.thread.leadStatus || "—"}
+                          </span>
+                          {selectedSummary?.leadEmail || detail.thread.leadEmail
+                            ? ` · ${selectedSummary?.leadEmail || detail.thread.leadEmail}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {detail.sequenceTimeline.length === 0 ? (
+                          <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500">
+                            No sequence emails
+                          </span>
+                        ) : (
+                          detail.sequenceTimeline.map((step) => (
+                            <span
+                              key={step.id}
+                              title={step.subject}
+                              className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                                step.isReplyStep
+                                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                                  : "bg-slate-50 text-slate-600 ring-1 ring-slate-200"
+                              }`}
+                            >
+                              {sequenceStepLabel(step)}
+                              {step.subject ? ` · ${step.subject}` : ""}
+                            </span>
+                          ))
+                        )}
+                      </div>
+
+                      {canEdit ? (
+                        <label className="block text-xs text-slate-500">
+                          Category
+                          <select
+                            value={detail.thread.replyCategory}
+                            onChange={(e) =>
+                              void handleCategoryChange(
+                                e.target.value as InboxReplyCategory,
+                              )
+                            }
+                            className="mt-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                          >
+                            {INBOX_CATEGORIES.filter((c) => c.id !== "all").map(
+                              (c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      ) : null}
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 md:px-8">
+                {detail.messages.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-slate-500">
+                    No messages in this thread yet.
                   </p>
-                  <div className="space-y-2">
-                    {detail.sequenceTimeline.length === 0 ? (
-                      <p className="text-xs text-zinc-500">No sequence emails.</p>
-                    ) : (
-                      detail.sequenceTimeline.map((step) => (
-                        <div
-                          key={step.id}
-                          className={`rounded-md border px-2 py-1.5 text-xs ${
-                            step.isReplyStep
-                              ? "border-emerald-300 bg-emerald-50"
-                              : "border-zinc-200 bg-white"
-                          }`}
-                        >
-                          <p className="font-medium text-zinc-800">
-                            Step {Number(step.sequenceStepIndex) + 1}
-                            {step.isReplyStep ? " · reply here" : ""}
-                          </p>
-                          <p className="truncate text-zinc-500">{step.subject}</p>
-                          <div className="mt-1 flex flex-wrap gap-1 text-[10px] text-zinc-500">
-                            {step.sentAt ? <span>Sent</span> : null}
-                            {step.openedAt || step.readAt ? (
-                              <span>· Opened</span>
-                            ) : null}
-                            {step.clickedAt ? <span>· Clicked</span> : null}
-                            {step.repliedAt ? <span>· Replied</span> : null}
-                            {step.bouncedAt ? <span>· Bounced</span> : null}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  <div className="mt-4 border-t border-zinc-100 pt-3 text-xs text-zinc-500">
-                    <p>
-                      Lead status:{" "}
-                      <span className="text-zinc-800">
-                        {detail.thread.leadStatus || "—"}
-                      </span>
-                    </p>
-                    <p className="mt-1 truncate">
-                      {selectedSummary?.leadEmail || detail.thread.leadEmail}
-                    </p>
-                  </div>
-                </aside>
+                ) : (
+                  detail.messages.map((message) => (
+                    <InboxEmailMessage
+                      key={message.id}
+                      message={message}
+                      leadName={detail.thread.leadName}
+                      ourDisplayName={
+                        detail.thread.senderDisplayName || "You"
+                      }
+                      ourEmail={detail.thread.senderEmail}
+                    />
+                  ))
+                )}
               </div>
             </>
           )}
         </section>
       </div>
+
+      {detail ? (
+        <InboxReplyModal
+          open={replyOpen}
+          onOpenChange={setReplyOpen}
+          toName={detail.thread.leadName}
+          toEmail={detail.thread.leadEmail}
+          fromEmail={detail.thread.senderEmail}
+          subject={detail.thread.subject || "(no subject)"}
+          sending={sending}
+          onSend={handleSendReply}
+        />
+      ) : null}
     </div>
   );
 }
