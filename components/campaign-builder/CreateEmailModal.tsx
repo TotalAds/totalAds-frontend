@@ -229,7 +229,7 @@ export default function CreateEmailModal({
   tokenCoverage,
   previewLeads = [],
   onPreviewLeadsChange,
-  seedSubject;
+  seedSubject,
   seedPreviewText,
   seedUseSpintax,
   seedSpintaxPackId,
