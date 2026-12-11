@@ -16,6 +16,7 @@ import {
   isFirstOrLastNameField,
   lookupTokenCoverage,
   type CoverageStatus,
+  type NameSplitPreviewExample,
   type PersonalizationTokenCoverage,
 } from "@/components/campaign-builder/htmlPreviewUtils";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ import { cn } from "@/lib/utils";
 export type NameSplitCoverageAction = {
   eligibleCount: number;
   onRequestDerive: () => void;
+  /** Up to 5 preview rows for the hover tooltip. */
+  examples?: NameSplitPreviewExample[];
 };
 
 export type CoveragePopoverPayload = {
@@ -201,6 +204,24 @@ export function PersonalizationCoverageCard({
               {nameSplitAction.eligibleCount === 1 ? "" : "s"} have a full name.
               Create first/last name by splitting on spaces.
             </p>
+            {nameSplitAction.examples && nameSplitAction.examples.length > 0 ? (
+              <ul className="space-y-1">
+                {nameSplitAction.examples.slice(0, 5).map((ex) => (
+                  <li
+                    key={ex.fullName}
+                    className="rounded border border-blue-100/80 bg-white/80 px-1.5 py-1 text-[9px] leading-snug text-slate-700"
+                  >
+                    <span className="font-medium text-slate-900">
+                      {ex.fullName}
+                    </span>
+                    <span className="mt-0.5 block text-slate-500">
+                      → {ex.firstName}
+                      {ex.lastName ? ` / ${ex.lastName}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <button
               type="button"
               onClick={(e) => {

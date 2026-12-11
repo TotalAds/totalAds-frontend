@@ -972,3 +972,26 @@ export function applyDerivedNamesToLead<T extends NameSplitLeadLike>(
   if (lastName) nextCustom.last_name = lastName;
   return { ...lead, customFields: nextCustom };
 }
+
+export type NameSplitPreviewExample = {
+  fullName: string;
+  firstName: string;
+  lastName: string;
+};
+
+/** First N eligible leads previewed with last-space split. */
+export function getNameSplitPreviewExamples(
+  leads: NameSplitLeadLike[],
+  limit = 5
+): NameSplitPreviewExample[] {
+  const out: NameSplitPreviewExample[] = [];
+  for (const lead of getNameSplitEligibleLeads(leads)) {
+    const fullName = nonEmptyLeadString(lead.name);
+    if (!fullName) continue;
+    const { firstName, lastName } = splitFullName(fullName);
+    if (!firstName) continue;
+    out.push({ fullName, firstName, lastName });
+    if (out.length >= limit) break;
+  }
+  return out;
+}

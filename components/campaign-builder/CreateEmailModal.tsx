@@ -92,6 +92,7 @@ import {
   extractUsedMergeVariables,
   getCoverageStatus,
   getNameSplitEligibleLeads,
+  getNameSplitPreviewExamples,
   getPreviewLeadDisplayLabel,
   lookupTokenCoverage,
   mergeVariableLists,
@@ -344,11 +345,35 @@ export default function CreateEmailModal({
   }, [previewLeads]);
 
   useEffect(() => {
-    setLocalTokenCoverage(tokenCoverage);
-  }, [tokenCoverage]);
+    const eligible = getNameSplitEligibleLeads(previewLeads);
+    if (eligible.length === 0) {
+      setLocalTokenCoverage(tokenCoverage);
+      return;
+    }
+    // Include first/last coverage even before those columns exist on leads,
+    // so Personalize chips show as missing with the create CTA.
+    const fields = Array.from(
+      new Set([
+        ...Object.keys(tokenCoverage || {}),
+        ...(availableVariables || []),
+        "first_name",
+        "last_name",
+        "firstName",
+        "lastName",
+      ])
+    );
+    setLocalTokenCoverage(
+      computePersonalizationCoverage(previewLeads, fields)
+    );
+  }, [availableVariables, previewLeads, tokenCoverage]);
 
   const nameSplitEligibleLeads = useMemo(
     () => getNameSplitEligibleLeads(localPreviewLeads),
+    [localPreviewLeads]
+  );
+
+  const nameSplitPreviewExamples = useMemo(
+    () => getNameSplitPreviewExamples(localPreviewLeads, 5),
     [localPreviewLeads]
   );
 
@@ -361,8 +386,13 @@ export default function CreateEmailModal({
     return {
       eligibleCount: nameSplitEligibleLeads.length,
       onRequestDerive: requestDeriveNames,
+      examples: nameSplitPreviewExamples,
     };
-  }, [nameSplitEligibleLeads.length, requestDeriveNames]);
+  }, [
+    nameSplitEligibleLeads.length,
+    nameSplitPreviewExamples,
+    requestDeriveNames,
+  ]);
 
   nameSplitActionRef.current = nameSplitAction;
 
@@ -542,7 +572,11 @@ export default function CreateEmailModal({
   const mergeTags = useMemo(() => {
     // No STANDARD_MERGE_TAGS injection — availableVariables already reflects
     // columns present on the campaign's current leads.
-    const raw = mergeVariableLists(availableVariables, []);
+    // When leads only have full `name`, offer first_name/last_name so users can
+    // create them from the Personalize panel.
+    const injectNameParts =
+      nameSplitEligibleLeads.length > 0 ? ["first_name", "last_name"] : [];
+    const raw = mergeVariableLists(availableVariables, injectNameParts);
     const seen = new Set<string>();
     const out: string[] = [];
     for (const item of raw) {
@@ -557,7 +591,7 @@ export default function CreateEmailModal({
       out.push(tag);
     }
     return out;
-  }, [availableVariables]);
+  }, [availableVariables, nameSplitEligibleLeads.length]);
 
   const groupedMergeTags = useMemo(() => {
     const contactKeys = new Set([
@@ -1774,6 +1808,62 @@ export default function CreateEmailModal({
                   Hover for how many campaign leads have this value (warning
                   only — not required). Click to insert.
                 </p>
+                {nameSplitAction ? (
+                  <div className="group/name-split relative mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        requestDeriveNames();
+                        setShowVariablePanel(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5 text-left transition-colors hover:bg-blue-100"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-semibold text-blue-800">
+                          Create first & last name
+                        </span>
+                        <span className="block text-[9px] leading-snug text-blue-700/80">
+                          From full name ·{" "}
+                          {nameSplitAction.eligibleCount.toLocaleString()} lead
+                          {nameSplitAction.eligibleCount === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[9px] font-semibold text-blue-700">
+                        Create
+                      </span>
+                    </button>
+                    <div
+                      role="tooltip"
+                      className="pointer-events-none absolute left-0 right-0 top-full z-[60] mt-1 hidden rounded-lg border border-slate-200 bg-white p-2 shadow-xl group-hover/name-split:block"
+                    >
+                      <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                        Split preview (first 5)
+                      </p>
+                      {nameSplitPreviewExamples.length > 0 ? (
+                        <ul className="space-y-1">
+                          {nameSplitPreviewExamples.map((ex) => (
+                            <li
+                              key={ex.fullName}
+                              className="rounded-md border border-slate-100 bg-slate-50 px-1.5 py-1 text-[10px] leading-snug text-slate-700"
+                            >
+                              <span className="font-medium text-slate-900">
+                                {ex.fullName}
+                              </span>
+                              <span className="mt-0.5 block text-slate-500">
+                                → first: {ex.firstName}
+                                {ex.lastName ? ` · last: ${ex.lastName}` : ""}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[10px] text-slate-500">
+                          No preview examples available.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="relative">
                   <Search
                     size={12}
