@@ -1498,6 +1498,28 @@ export const updateLead = async (
   }
 };
 
+export type DeriveLeadNamesResult = {
+  updated: number;
+  skipped: number;
+  failed: number;
+  updatedLeadIds: string[];
+};
+
+/** Bulk-derive first_name/last_name from lead full name (last-space split). */
+export const deriveLeadNamesFromFullName = async (
+  leadIds: string[],
+): Promise<DeriveLeadNamesResult> => {
+  try {
+    const response = await emailClient.post("/api/leads/derive-names", {
+      leadIds,
+    });
+    return response.data?.data || response.data;
+  } catch (error: any) {
+    console.error("Failed to derive lead names:", error);
+    throw error;
+  }
+};
+
 export const deleteLead = async (leadId: string): Promise<void> => {
   try {
     await emailClient.delete(`/api/leads/${leadId}`);

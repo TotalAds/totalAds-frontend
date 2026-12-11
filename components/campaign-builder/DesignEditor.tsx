@@ -47,6 +47,7 @@ import {
   fieldFromMergeToken,
   lookupSampleValue,
   useAnchoredCoveragePopover,
+  type NameSplitCoverageAction,
 } from "./PersonalizationCoveragePopover";
 import {
   getCoverageStatus,
@@ -64,6 +65,7 @@ interface DesignEditorProps {
   ) => void;
   tokenSampleValues?: Record<string, string>;
   tokenCoverage?: Record<string, PersonalizationTokenCoverage>;
+  nameSplitAction?: NameSplitCoverageAction | null;
   /** Called when paste/upload of an image fails so parent can surface errors. */
   onInlineImageError?: (message: string) => void;
   onAttachFile?: (e?: React.MouseEvent) => void;
@@ -280,6 +282,7 @@ export default function DesignEditor({
   onTokenClick,
   tokenSampleValues,
   tokenCoverage,
+  nameSplitAction,
   onInlineImageError,
   onAttachFile,
   onAddImage,
@@ -287,9 +290,11 @@ export default function DesignEditor({
   const { showAt, hide, portal } = useAnchoredCoveragePopover();
   const coverageRef = useRef(tokenCoverage);
   const samplesRef = useRef(tokenSampleValues);
+  const nameSplitRef = useRef(nameSplitAction);
   const onInlineImageErrorRef = useRef(onInlineImageError);
   coverageRef.current = tokenCoverage;
   samplesRef.current = tokenSampleValues;
+  nameSplitRef.current = nameSplitAction;
   onInlineImageErrorRef.current = onInlineImageError;
 
   const editor = useEditor({
@@ -528,6 +533,7 @@ export default function DesignEditor({
         sample: lookupSampleValue(samplesRef.current, field),
         coverage: hasCoverageData ? lookupTokenCoverage(map, field) : null,
         hasCoverageData,
+        nameSplitAction: nameSplitRef.current,
       });
     };
 

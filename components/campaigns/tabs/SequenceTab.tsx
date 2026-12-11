@@ -1115,6 +1115,26 @@ export function SequenceTab({
             campaignLeadsForCoverage.length > 0 ? tokenCoverage : undefined
           }
           previewLeads={campaignLeadsForCoverage}
+          onPreviewLeadsChange={(leads) => {
+            setCampaignLeadsForCoverage(leads);
+            const sample =
+              leads.find((l) => {
+                const cf = l.customFields as Record<string, unknown> | null;
+                return Boolean(
+                  cf?.first_name ||
+                    cf?.firstName ||
+                    cf?.last_name ||
+                    cf?.lastName
+                );
+              }) ??
+              leads[0] ??
+              null;
+            setTokenSampleValues(
+              buildTokenSampleValuesFromLead(sample, {
+                includeStaticFallback: false,
+              })
+            );
+          }}
           seedSubject={editingVariant.subject}
           seedPreviewText={editingVariant.previewText}
           seedUseSpintax={editingVariant.useSpintax}

@@ -8,6 +8,7 @@ import {
   PersonalizationHoverTrigger,
   lookupSampleValue,
   useAnchoredCoveragePopover,
+  type NameSplitCoverageAction,
 } from "./PersonalizationCoveragePopover";
 import {
   getCoverageStatus,
@@ -28,6 +29,7 @@ interface HtmlEditorWithPreviewProps {
   tokenSampleValues?: Record<string, string>;
   /** Campaign-lead coverage for merge tags (red/amber warning in preview). */
   tokenCoverage?: Record<string, PersonalizationTokenCoverage>;
+  nameSplitAction?: NameSplitCoverageAction | null;
   /** Appended in the preview iframe only. Not written into the saved HTML. */
   previewFooterHtml?: string;
   onAttachFile?: (e?: React.MouseEvent) => void;
@@ -89,6 +91,7 @@ export default function HtmlEditorWithPreview({
   onTokenClick,
   tokenSampleValues,
   tokenCoverage,
+  nameSplitAction,
   previewFooterHtml = "",
   onAttachFile,
 }: HtmlEditorWithPreviewProps) {
@@ -98,8 +101,10 @@ export default function HtmlEditorWithPreview({
   const { showAt, hide, portal } = useAnchoredCoveragePopover();
   const coverageRef = useRef(tokenCoverage);
   const samplesRef = useRef(tokenSampleValues);
+  const nameSplitRef = useRef(nameSplitAction);
   coverageRef.current = tokenCoverage;
   samplesRef.current = tokenSampleValues;
+  nameSplitRef.current = nameSplitAction;
 
   const hasCoverageData = Boolean(
     tokenCoverage && Object.keys(tokenCoverage).length > 0
@@ -202,6 +207,7 @@ export default function HtmlEditorWithPreview({
               lookupSampleValue(samplesRef.current, field),
             coverage: hasData ? lookupTokenCoverage(map, field) : null,
             hasCoverageData: hasData,
+            nameSplitAction: nameSplitRef.current,
           }
         );
       };
@@ -348,6 +354,7 @@ export default function HtmlEditorWithPreview({
                   sample={sample}
                   coverage={coverage}
                   hasCoverageData={hasCoverageData}
+                  nameSplitAction={nameSplitAction}
                 >
                   {button}
                 </PersonalizationHoverTrigger>

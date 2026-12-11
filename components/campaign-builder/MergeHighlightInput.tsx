@@ -14,6 +14,7 @@ import {
 import {
   PersonalizationHoverTrigger,
   lookupSampleValue,
+  type NameSplitCoverageAction,
 } from "@/components/campaign-builder/PersonalizationCoveragePopover";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ type Props = {
   className?: string;
   tokenCoverage?: Record<string, PersonalizationTokenCoverage>;
   tokenSampleValues?: Record<string, string>;
+  nameSplitAction?: NameSplitCoverageAction | null;
   onFocus?: FocusEventHandler<HTMLInputElement>;
   onBlur?: FocusEventHandler<HTMLInputElement>;
   onSelect?: ReactEventHandler<HTMLInputElement>;
@@ -51,6 +53,7 @@ export function MergeHighlightInput({
   className,
   tokenCoverage,
   tokenSampleValues,
+  nameSplitAction,
   onFocus,
   onBlur,
   onSelect,
@@ -88,6 +91,7 @@ export function MergeHighlightInput({
                 sample={sample}
                 coverage={coverage}
                 hasCoverageData={hasCoverageData}
+                nameSplitAction={nameSplitAction}
               >
                 <span
                   className={cn(

@@ -13,11 +13,17 @@ import { createPortal } from "react-dom";
 
 import {
   getCoverageStatus,
+  isFirstOrLastNameField,
   lookupTokenCoverage,
   type CoverageStatus,
   type PersonalizationTokenCoverage,
 } from "@/components/campaign-builder/htmlPreviewUtils";
 import { cn } from "@/lib/utils";
+
+export type NameSplitCoverageAction = {
+  eligibleCount: number;
+  onRequestDerive: () => void;
+};
 
 export type CoveragePopoverPayload = {
   field: string;
@@ -25,6 +31,8 @@ export type CoveragePopoverPayload = {
   coverage?: PersonalizationTokenCoverage | null;
   /** When false/undefined and no coverage map, show sample-only card. */
   hasCoverageData?: boolean;
+  /** CTA to derive first/last from full name when eligible. */
+  nameSplitAction?: NameSplitCoverageAction | null;
 };
 
 type AnchorRect = {
@@ -62,17 +70,29 @@ function statusMeta(status: CoverageStatus): {
   };
 }
 
+function shouldShowNameSplitCta(
+  field: string,
+  status: CoverageStatus,
+  nameSplitAction?: NameSplitCoverageAction | null
+): boolean {
+  if (!nameSplitAction || nameSplitAction.eligibleCount <= 0) return false;
+  if (!isFirstOrLastNameField(field)) return false;
+  return status === "missing" || status === "warning";
+}
+
 export function PersonalizationCoverageCard({
   field,
   sample,
   coverage,
   hasCoverageData,
+  nameSplitAction,
 }: CoveragePopoverPayload) {
   const status: CoverageStatus = hasCoverageData
     ? getCoverageStatus(coverage)
     : "ok";
   const meta = statusMeta(status);
   const displayField = field.replace(/[_-]+/g, " ");
+  const showNameSplit = shouldShowNameSplitCta(field, status, nameSplitAction);
 
   return (
     <div className="w-[min(18.5rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
@@ -174,6 +194,27 @@ export function PersonalizationCoverageCard({
           </p>
         )}
 
+        {showNameSplit && nameSplitAction ? (
+          <div className="space-y-1.5 rounded-md border border-blue-100 bg-blue-50/70 px-2 py-2">
+            <p className="text-[10px] leading-snug text-blue-800">
+              {nameSplitAction.eligibleCount.toLocaleString()} lead
+              {nameSplitAction.eligibleCount === 1 ? "" : "s"} have a full name.
+              Create first/last name by splitting on spaces.
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                nameSplitAction.onRequestDerive();
+              }}
+              className="w-full rounded-md border border-blue-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-blue-700 transition-colors hover:bg-blue-50"
+            >
+              Create from name
+            </button>
+          </div>
+        ) : null}
+
         {hasCoverageData ? (
           <p className="text-[9px] text-slate-400">
             Coverage is a warning only — not required to send.
@@ -188,15 +229,28 @@ function FloatingCoveragePopover({
   open,
   anchor,
   payload,
+  onPopoverEnter,
+  onPopoverLeave,
 }: {
   open: boolean;
   anchor: AnchorRect | null;
   payload: CoveragePopoverPayload | null;
+  onPopoverEnter?: () => void;
+  onPopoverLeave?: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   if (!mounted || !open || !anchor || !payload) return null;
+
+  const status: CoverageStatus = payload.hasCoverageData
+    ? getCoverageStatus(payload.coverage)
+    : "ok";
+  const interactive = shouldShowNameSplitCta(
+    payload.field,
+    status,
+    payload.nameSplitAction
+  );
 
   const gap = 8;
   const popoverWidth = 296;
@@ -227,8 +281,13 @@ function FloatingCoveragePopover({
   return createPortal(
     <div
       style={style}
-      className="pointer-events-none animate-in fade-in-0 zoom-in-95 duration-150"
-      role="tooltip"
+      className={cn(
+        "animate-in fade-in-0 zoom-in-95 duration-150",
+        interactive ? "pointer-events-auto" : "pointer-events-none"
+      )}
+      role={interactive ? "dialog" : "tooltip"}
+      onMouseEnter={interactive ? onPopoverEnter : undefined}
+      onMouseLeave={interactive ? onPopoverLeave : undefined}
     >
       <PersonalizationCoverageCard {...payload} />
     </div>,
@@ -242,6 +301,7 @@ export function PersonalizationHoverTrigger({
   sample,
   coverage,
   hasCoverageData,
+  nameSplitAction,
   tokenCoverage,
   children,
   className,
@@ -289,10 +349,18 @@ export function PersonalizationHoverTrigger({
 
   const hide = () => {
     clearClose();
-    closeTimer.current = setTimeout(() => setOpen(false), 80);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
   };
 
   useEffect(() => () => clearClose(), []);
+
+  const payload: CoveragePopoverPayload = {
+    field,
+    sample,
+    coverage: resolvedCoverage,
+    hasCoverageData: resolvedHasData,
+    nameSplitAction,
+  };
 
   return (
     <>
@@ -310,12 +378,9 @@ export function PersonalizationHoverTrigger({
       <FloatingCoveragePopover
         open={open}
         anchor={anchor}
-        payload={{
-          field,
-          sample,
-          coverage: resolvedCoverage,
-          hasCoverageData: resolvedHasData,
-        }}
+        payload={payload}
+        onPopoverEnter={clearClose}
+        onPopoverLeave={hide}
       />
     </>
   );
@@ -354,7 +419,7 @@ export function useAnchoredCoveragePopover() {
 
   const hide = useCallback(() => {
     clearClose();
-    closeTimer.current = setTimeout(() => setOpen(false), 100);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
   }, [clearClose]);
 
   const hideNow = useCallback(() => {
@@ -365,7 +430,13 @@ export function useAnchoredCoveragePopover() {
   useEffect(() => () => clearClose(), [clearClose]);
 
   const portal = (
-    <FloatingCoveragePopover open={open} anchor={anchor} payload={payload} />
+    <FloatingCoveragePopover
+      open={open}
+      anchor={anchor}
+      payload={payload}
+      onPopoverEnter={clearClose}
+      onPopoverLeave={hide}
+    />
   );
 
   return { showAt, hide, hideNow, portal, open };

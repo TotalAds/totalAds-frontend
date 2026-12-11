@@ -875,3 +875,100 @@ export function highlightMergeTagsInPlainText(
     .replace(/>/g, "&gt;");
   return highlightEmailSyntaxInHtml(escaped, tokenSampleValues, tokenCoverage);
 }
+
+const FIRST_LAST_NAME_KEYS = [
+  "first_name",
+  "firstName",
+  "last_name",
+  "lastName",
+] as const;
+
+function asLeadRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function nonEmptyLeadString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Last-space split: last token = last name; everything before = first name. */
+export function splitFullName(name: string): {
+  firstName: string;
+  lastName: string;
+} {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return {
+    firstName: parts.slice(0, -1).join(" "),
+    lastName: parts[parts.length - 1],
+  };
+}
+
+export function isFirstOrLastNameField(field: string): boolean {
+  const nk = normalizeCoverageKey(field);
+  return nk === "firstname" || nk === "lastname";
+}
+
+export type NameSplitLeadLike = {
+  id?: string | number | null;
+  name?: string | null;
+  customFields?: Record<string, unknown> | null;
+  enrichedData?: Record<string, unknown> | null;
+};
+
+export function leadHasFirstOrLastName(lead: NameSplitLeadLike): boolean {
+  const custom = asLeadRecord(lead.customFields);
+  if (custom) {
+    for (const key of FIRST_LAST_NAME_KEYS) {
+      if (nonEmptyLeadString(custom[key])) return true;
+    }
+  }
+
+  const enriched = asLeadRecord(lead.enrichedData);
+  const leadhub = asLeadRecord(enriched?.leadhub);
+  const contact = asLeadRecord(leadhub?.contact);
+  if (contact) {
+    if (
+      nonEmptyLeadString(contact.firstName) ||
+      nonEmptyLeadString(contact.lastName)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** Leads with a full `name` and no existing first/last name fields. */
+export function getNameSplitEligibleLeads<T extends NameSplitLeadLike>(
+  leads: T[]
+): T[] {
+  return leads.filter((lead) => {
+    if (!nonEmptyLeadString(lead.name)) return false;
+    if (!lead.id && lead.id !== 0) return false;
+    return !leadHasFirstOrLastName(lead);
+  });
+}
+
+/** Apply derived first_name/last_name onto a lead copy (local state refresh). */
+export function applyDerivedNamesToLead<T extends NameSplitLeadLike>(
+  lead: T
+): T {
+  const fullName = nonEmptyLeadString(lead.name);
+  if (!fullName || leadHasFirstOrLastName(lead)) return lead;
+  const { firstName, lastName } = splitFullName(fullName);
+  if (!firstName) return lead;
+  const nextCustom: Record<string, unknown> = {
+    ...(asLeadRecord(lead.customFields) ?? {}),
+    first_name: firstName,
+  };
+  if (lastName) nextCustom.last_name = lastName;
+  return { ...lead, customFields: nextCustom };
+}

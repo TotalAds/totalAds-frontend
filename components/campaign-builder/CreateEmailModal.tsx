@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import emailClient, {
+  deriveLeadNamesFromFullName,
   generateAISpintax,
   getCampaignById,
   getEmailServiceErrorMessage,
@@ -80,13 +81,17 @@ import {
   PersonalizationHoverTrigger,
   lookupSampleValue,
   useAnchoredCoveragePopover,
+  type NameSplitCoverageAction,
 } from "./PersonalizationCoveragePopover";
 import {
   PREVIEW_SAMPLE_LEADS,
+  applyDerivedNamesToLead,
   buildCompositeLeadForPreview,
   buildPreviewLeadRecordFromCampaignLead,
+  computePersonalizationCoverage,
   extractUsedMergeVariables,
   getCoverageStatus,
+  getNameSplitEligibleLeads,
   getPreviewLeadDisplayLabel,
   lookupTokenCoverage,
   mergeVariableLists,
@@ -187,6 +192,8 @@ export interface CreateEmailModalProps {
   tokenCoverage?: Record<string, PersonalizationTokenCoverage>;
   /** Campaign leads used for inbox preview (real merge values). */
   previewLeads?: Lead[];
+  /** Called after first/last names are derived so parent coverage stays in sync. */
+  onPreviewLeadsChange?: (leads: Lead[]) => void;
   seedSubject: string;
   seedPreviewText?: string;
   seedUseSpintax: boolean;
@@ -221,7 +228,8 @@ export default function CreateEmailModal({
   tokenSampleValues,
   tokenCoverage,
   previewLeads = [],
-  seedSubject,
+  onPreviewLeadsChange,
+  seedSubject;
   seedPreviewText,
   seedUseSpintax,
   seedSpintaxPackId,
@@ -261,10 +269,6 @@ export default function CreateEmailModal({
     hide: hideInboxCoverage,
     portal: inboxCoveragePortal,
   } = useAnchoredCoveragePopover();
-  const tokenCoverageRef = useRef(tokenCoverage);
-  const tokenSampleRef = useRef(tokenSampleValues);
-  tokenCoverageRef.current = tokenCoverage;
-  tokenSampleRef.current = tokenSampleValues;
 
   const [sendTestOpen, setSendTestOpen] = useState(false);
   const [testEmailTo, setTestEmailTo] = useState("");
@@ -282,6 +286,13 @@ export default function CreateEmailModal({
   const [fallbackModalOpen, setFallbackModalOpen] = useState(false);
   const [fallbackVariable, setFallbackVariable] = useState("{{firstName}}");
   const [fallbackText, setFallbackText] = useState("");
+  const [deriveNamesOpen, setDeriveNamesOpen] = useState(false);
+  const [deriveNamesSubmitting, setDeriveNamesSubmitting] = useState(false);
+  const [localPreviewLeads, setLocalPreviewLeads] = useState<Lead[]>(previewLeads);
+  const [localTokenCoverage, setLocalTokenCoverage] = useState<
+    Record<string, PersonalizationTokenCoverage> | undefined
+  >(tokenCoverage);
+
   const [editingFallbackToken, setEditingFallbackToken] = useState<{
     token: string;
     occurrenceIndex: number;
@@ -321,6 +332,98 @@ export default function CreateEmailModal({
   const pendingInsertTargetRef = useRef<ComposerInsertTarget>("body");
   /** Last focused composer field — used if activeElement is already gone. */
   const lastComposerFieldRef = useRef<ComposerInsertTarget>("body");
+
+  const tokenCoverageRef = useRef(localTokenCoverage);
+  const tokenSampleRef = useRef(tokenSampleValues);
+  const nameSplitActionRef = useRef<NameSplitCoverageAction | null>(null);
+  tokenCoverageRef.current = localTokenCoverage;
+  tokenSampleRef.current = tokenSampleValues;
+
+  useEffect(() => {
+    setLocalPreviewLeads(previewLeads);
+  }, [previewLeads]);
+
+  useEffect(() => {
+    setLocalTokenCoverage(tokenCoverage);
+  }, [tokenCoverage]);
+
+  const nameSplitEligibleLeads = useMemo(
+    () => getNameSplitEligibleLeads(localPreviewLeads),
+    [localPreviewLeads]
+  );
+
+  const requestDeriveNames = useCallback(() => {
+    setDeriveNamesOpen(true);
+  }, []);
+
+  const nameSplitAction = useMemo<NameSplitCoverageAction | null>(() => {
+    if (nameSplitEligibleLeads.length === 0) return null;
+    return {
+      eligibleCount: nameSplitEligibleLeads.length,
+      onRequestDerive: requestDeriveNames,
+    };
+  }, [nameSplitEligibleLeads.length, requestDeriveNames]);
+
+  nameSplitActionRef.current = nameSplitAction;
+
+  const handleConfirmDeriveNames = useCallback(async () => {
+    const eligible = getNameSplitEligibleLeads(localPreviewLeads);
+    const leadIds = eligible
+      .map((lead) => String(lead.id ?? ""))
+      .filter(Boolean);
+    if (leadIds.length === 0) {
+      setDeriveNamesOpen(false);
+      return;
+    }
+
+    setDeriveNamesSubmitting(true);
+    try {
+      const result = await deriveLeadNamesFromFullName(leadIds);
+      const updatedIdSet = new Set(
+        (result.updatedLeadIds || []).map((id) => String(id))
+      );
+      const nextLeads = localPreviewLeads.map((lead) =>
+        updatedIdSet.has(String(lead.id ?? ""))
+          ? applyDerivedNamesToLead(lead)
+          : lead
+      );
+      setLocalPreviewLeads(nextLeads);
+      onPreviewLeadsChange?.(nextLeads);
+
+      const coverageFields = Array.from(
+        new Set([
+          ...(availableVariables || []),
+          "first_name",
+          "last_name",
+          "firstName",
+          "lastName",
+        ])
+      );
+      setLocalTokenCoverage(
+        computePersonalizationCoverage(nextLeads, coverageFields)
+      );
+
+      if (result.updated > 0) {
+        toast.success(
+          `Created first/last name for ${result.updated.toLocaleString()} lead${
+            result.updated === 1 ? "" : "s"
+          }`
+        );
+      } else {
+        toast("No leads needed an update");
+      }
+      setDeriveNamesOpen(false);
+    } catch (error: any) {
+      toast.error(
+        getEmailServiceErrorMessage(
+          error,
+          "Failed to create first/last names from full name"
+        )
+      );
+    } finally {
+      setDeriveNamesSubmitting(false);
+    }
+  }, [availableVariables, localPreviewLeads, onPreviewLeadsChange]);
 
   const clearPendingInsertSelection = useCallback(() => {
     pendingComposerSelectionRef.current = "";
@@ -536,19 +639,19 @@ export default function CreateEmailModal({
 
   const shiftInboxPreviewLead = useCallback(
     (delta: number) => {
-      const n = previewLeads.length;
+      const n = localPreviewLeads.length;
       if (n <= 0) return;
       setInboxPreviewLeadIndex((i) => (i + delta + n * 10) % n);
     },
-    [previewLeads.length],
+    [localPreviewLeads.length],
   );
 
   const previewLeadRecords = useMemo(
     () =>
-      previewLeads.map((lead) =>
+      localPreviewLeads.map((lead) =>
         buildPreviewLeadRecordFromCampaignLead(lead, mergeTags),
       ),
-    [previewLeads, mergeTags],
+    [localPreviewLeads, mergeTags],
   );
 
   const hasPreviewLeads = previewLeadRecords.length > 0;
@@ -609,20 +712,20 @@ export default function CreateEmailModal({
       withFooter(draftHtml.trim() ? draftHtml : emptyBody),
       true,
       tokenSampleValues,
-      tokenCoverage,
+      localTokenCoverage,
     );
   }, [
     draftHtml,
     unsubscribeLinkText,
     hasPreviewLeads,
     inboxPreviewResolved.html,
-    tokenCoverage,
+    localTokenCoverage,
     tokenSampleValues,
   ]);
 
   useEffect(() => {
     setInboxPreviewLeadIndex(0);
-  }, [previewLeads.length]);
+  }, [localPreviewLeads.length]);
 
   useEffect(() => {
     if (!inboxPreviewOpen) {
@@ -669,6 +772,7 @@ export default function CreateEmailModal({
               lookupSampleValue(tokenSampleRef.current, field),
             coverage: hasData ? lookupTokenCoverage(map, field) : null,
             hasCoverageData: hasData,
+            nameSplitAction: nameSplitActionRef.current,
           },
         );
       };
@@ -1587,8 +1691,9 @@ export default function CreateEmailModal({
             value={draftSubject}
             onChange={setDraftSubject}
             placeholder="Add subject line"
-            tokenCoverage={tokenCoverage}
+            tokenCoverage={localTokenCoverage}
             tokenSampleValues={tokenSampleValues}
+            nameSplitAction={nameSplitAction}
             onFocus={(e) =>
               rememberPlainFieldFocus("subject", e.currentTarget)
             }
@@ -1610,8 +1715,9 @@ export default function CreateEmailModal({
             onChange={setDraftPreviewText}
             placeholder="Inbox preview (optional)"
             maxLength={100}
-            tokenCoverage={tokenCoverage}
+            tokenCoverage={localTokenCoverage}
             tokenSampleValues={tokenSampleValues}
+            nameSplitAction={nameSplitAction}
             onFocus={(e) =>
               rememberPlainFieldFocus("preview", e.currentTarget)
             }
@@ -1703,12 +1809,12 @@ export default function CreateEmailModal({
                               field,
                             );
                             const coverage = lookupTokenCoverage(
-                              tokenCoverage,
+                              localTokenCoverage,
                               field,
                             );
                             const hasCoverageData = Boolean(
-                              tokenCoverage &&
-                                Object.keys(tokenCoverage).length > 0,
+                              localTokenCoverage &&
+                                Object.keys(localTokenCoverage).length > 0,
                             );
                             const status = hasCoverageData
                               ? getCoverageStatus(coverage)
@@ -1721,6 +1827,7 @@ export default function CreateEmailModal({
                                 sample={sample}
                                 coverage={coverage}
                                 hasCoverageData={hasCoverageData}
+                                nameSplitAction={nameSplitAction}
                                 className="w-full"
                               >
                                 <button
@@ -1949,7 +2056,8 @@ export default function CreateEmailModal({
                       onHtmlContentChange={setDraftHtml}
                       onTokenClick={handleEditorTokenClick}
                       tokenSampleValues={tokenSampleValues}
-                      tokenCoverage={tokenCoverage}
+                      tokenCoverage={localTokenCoverage}
+                      nameSplitAction={nameSplitAction}
                       onAttachFile={openAttachLibrary}
                       onAddImage={openImageLibrary}
                     />
@@ -1973,7 +2081,8 @@ export default function CreateEmailModal({
                       onHtmlContentChange={setDraftHtml}
                       onTokenClick={handleEditorTokenClick}
                       tokenSampleValues={tokenSampleValues}
-                      tokenCoverage={tokenCoverage}
+                      tokenCoverage={localTokenCoverage}
+                      nameSplitAction={nameSplitAction}
                       onAttachFile={openAttachLibrary}
                       previewFooterHtml={
                         bodyAlreadyHasComplianceFooter(draftHtml)
@@ -2063,7 +2172,7 @@ export default function CreateEmailModal({
                       <SelectContent>
                         {previewLeadRecords.map((record, i) => (
                           <SelectItem
-                            key={previewLeads[i]?.id ?? i}
+                            key={localPreviewLeads[i]?.id ?? i}
                             value={String(i)}
                           >
                             {getPreviewLeadDisplayLabel(record)}
@@ -2419,6 +2528,83 @@ export default function CreateEmailModal({
               onClick={handleInsertFallback}
             >
               {editingFallbackToken ? "Update" : "Add"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deriveNamesOpen}
+        onOpenChange={(nextOpen) => {
+          if (deriveNamesSubmitting) return;
+          setDeriveNamesOpen(nextOpen);
+        }}
+      >
+        <DialogContent
+          className="max-w-md border-slate-200 bg-white p-0 sm:max-w-md"
+          overlayClassName="z-[110]"
+          style={{ zIndex: 110 }}
+        >
+          <DialogHeader className="border-b border-slate-100 px-6 py-5">
+            <DialogTitle className="text-xl font-bold text-slate-900">
+              Create first & last names
+            </DialogTitle>
+            <DialogDescription className="text-left text-sm leading-relaxed text-slate-600">
+              Split each lead&apos;s full name on spaces and save{" "}
+              <span className="font-medium text-slate-800">first_name</span> /{" "}
+              <span className="font-medium text-slate-800">last_name</span> for{" "}
+              {nameSplitEligibleLeads.length.toLocaleString()} lead
+              {nameSplitEligibleLeads.length === 1 ? "" : "s"} missing those
+              fields.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 px-6 py-4 text-[12px] leading-relaxed text-slate-600">
+            <p className="font-medium text-slate-800">How names are split</p>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>
+                <span className="font-mono text-[11px]">John</span> → first=
+                John, last empty
+              </li>
+              <li>
+                <span className="font-mono text-[11px]">John Doe</span> → first=
+                John, last= Doe
+              </li>
+              <li>
+                <span className="font-mono text-[11px]">John Middle Doe</span> →
+                first= John Middle, last= Doe
+              </li>
+            </ul>
+            <p className="pt-1 text-[11px] text-slate-500">
+              Leads that already have a first or last name are left unchanged.
+            </p>
+          </div>
+          <DialogFooter className="border-t border-slate-100 px-6 py-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deriveNamesSubmitting}
+              onClick={() => setDeriveNamesOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="bg-blue-600 text-white hover:bg-blue-700"
+              disabled={
+                deriveNamesSubmitting || nameSplitEligibleLeads.length === 0
+              }
+              onClick={() => void handleConfirmDeriveNames()}
+            >
+              {deriveNamesSubmitting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Creating…
+                </>
+              ) : (
+                `Create for ${nameSplitEligibleLeads.length.toLocaleString()} lead${
+                  nameSplitEligibleLeads.length === 1 ? "" : "s"
+                }`
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
