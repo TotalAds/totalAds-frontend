@@ -37,7 +37,9 @@ import {
   resumeInboxOooHold,
   sendInboxReply,
   updateInboxThreadCategory,
+  updateInboxThreadOpportunity,
   type InboxListCategory,
+  type InboxOpportunityStatus,
   type InboxReplyCategory,
   type InboxThreadDetail,
   type InboxThreadSummary,
@@ -255,6 +257,17 @@ export default function InboxPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const thread = params.get("thread");
+    const unread = params.get("unread") === "true";
+    if (unread) {
+      setFilters((prev) => ({ ...prev, unreadOnly: true }));
+    }
+    if (thread) setSelectedId(thread);
+  }, []);
+
+  useEffect(() => {
     void loadThreads();
   }, [loadThreads]);
 
@@ -341,6 +354,31 @@ export default function InboxPage() {
       await loadDetail(selectedId);
     } catch (error) {
       toast.error(getEmailServiceErrorMessage(error, "Failed to resume sequence"));
+    }
+  };
+
+  const handleOpportunityChange = async (status: InboxOpportunityStatus) => {
+    if (!selectedId || !canEdit) return;
+    try {
+      const data = await updateInboxThreadOpportunity(selectedId, status);
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              thread: {
+                ...prev.thread,
+                opportunityStatus: data.opportunityStatus,
+                opportunitySource: data.opportunitySource,
+                meetingBookedAt: data.meetingBookedAt,
+              },
+            }
+          : prev,
+      );
+      toast.success("Opportunity updated");
+    } catch (error) {
+      toast.error(
+        getEmailServiceErrorMessage(error, "Failed to update opportunity"),
+      );
     }
   };
 
@@ -715,6 +753,36 @@ export default function InboxPage() {
                         )}
                       </div>
 
+                      {canEdit ? (
+                        <label className="block text-xs text-slate-500">
+                          Opportunity
+                          <select
+                            value={detail.thread.opportunityStatus || ""}
+                            onChange={(e) =>
+                              void handleOpportunityChange(
+                                e.target.value as InboxOpportunityStatus,
+                              )
+                            }
+                            className="mt-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                          >
+                            <option value="" disabled>
+                              Set opportunity
+                            </option>
+                            <option value="interested">Interested</option>
+                            <option value="meeting_booked">Meeting booked</option>
+                            <option value="won">Won</option>
+                            <option value="lost">Lost</option>
+                            <option value="not_interested">Not interested</option>
+                          </select>
+                        </label>
+                      ) : detail.thread.opportunityStatus ? (
+                        <p className="text-xs text-slate-500">
+                          Opportunity:{" "}
+                          <span className="font-medium text-slate-700">
+                            {detail.thread.opportunityStatus.replace(/_/g, " ")}
+                          </span>
+                        </p>
+                      ) : null}
                       {canEdit ? (
                         <label className="block text-xs text-slate-500">
                           Category

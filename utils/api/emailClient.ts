@@ -1109,6 +1109,90 @@ export const getAnalyticsSummary = async (): Promise<AnalyticsSummary> => {
   }
 };
 
+export type AcquisitionDashboard = {
+  range: { days: number; from: string; to: string };
+  filters: { campaignId: string | null };
+  campaigns: Array<{ id: string; name: string; status: string }>;
+  kpis: {
+    prospectsContacted: number;
+    replies: number;
+    interested: number;
+    meetings: number;
+    emailsSent: number;
+    replyRate: number;
+  };
+  funnel: {
+    contacted: number;
+    replied: number;
+    interested: number;
+    meetings: number;
+  };
+  secondary: {
+    followUpsPending: number;
+    healthyMailboxes: number;
+    totalMailboxes: number;
+    activeIncidents: number;
+  };
+  campaignPerformance: Array<{
+    id: string;
+    name: string;
+    contacted: number;
+    replies: number;
+    interested: number;
+    status: string;
+    statusLabel: string;
+  }>;
+  recentReplies: Array<{
+    threadId: string;
+    leadName: string | null;
+    leadEmail: string;
+    label: string;
+    category: string;
+    lastInboundAt: string | null;
+  }>;
+  actionsRequired: {
+    repliesToReview: number;
+    mailboxIssues: number;
+  };
+};
+
+export const EMPTY_ACQUISITION_DASHBOARD: AcquisitionDashboard = {
+  range: { days: 30, from: "", to: "" },
+  filters: { campaignId: null },
+  campaigns: [],
+  kpis: {
+    prospectsContacted: 0,
+    replies: 0,
+    interested: 0,
+    meetings: 0,
+    emailsSent: 0,
+    replyRate: 0,
+  },
+  funnel: { contacted: 0, replied: 0, interested: 0, meetings: 0 },
+  secondary: {
+    followUpsPending: 0,
+    healthyMailboxes: 0,
+    totalMailboxes: 0,
+    activeIncidents: 0,
+  },
+  campaignPerformance: [],
+  recentReplies: [],
+  actionsRequired: { repliesToReview: 0, mailboxIssues: 0 },
+};
+
+export const getAcquisitionDashboard = async (params?: {
+  days?: 7 | 30;
+  campaignId?: string;
+}): Promise<AcquisitionDashboard> => {
+  const search = new URLSearchParams();
+  search.set("days", String(params?.days ?? 30));
+  if (params?.campaignId) search.set("campaignId", params.campaignId);
+  const response = await emailClient.get(
+    `/api/analytics/acquisition?${search.toString()}`,
+  );
+  return response.data?.data || EMPTY_ACQUISITION_DASHBOARD;
+};
+
 /** @deprecated Prefer getAnalyticsSummary — maps summary totals to flat Analytics */
 export const getAnalytics = async (): Promise<Analytics> => {
   const summary = await getAnalyticsSummary();
@@ -3458,6 +3542,9 @@ export type InboxThreadDetail = {
     sequenceStatus?: string | null;
     sequenceStoppedReason?: string | null;
     sequenceNextSendTime?: string | null;
+    opportunityStatus?: string | null;
+    opportunitySource?: string | null;
+    meetingBookedAt?: string | null;
   };
   messages: InboxMessage[];
   sequenceTimeline: InboxSequenceStep[];
@@ -3526,6 +3613,29 @@ export const updateInboxThreadCategory = async (
   const response = await emailClient.patch(
     `/api/inbox/threads/${threadId}/category`,
     { replyCategory },
+  );
+  return response.data?.data;
+};
+
+export type InboxOpportunityStatus =
+  | "interested"
+  | "meeting_booked"
+  | "won"
+  | "lost"
+  | "not_interested";
+
+export const updateInboxThreadOpportunity = async (
+  threadId: string,
+  opportunityStatus: InboxOpportunityStatus,
+): Promise<{
+  threadId: string;
+  opportunityStatus: InboxOpportunityStatus;
+  opportunitySource: "manual";
+  meetingBookedAt: string | null;
+}> => {
+  const response = await emailClient.patch(
+    `/api/inbox/threads/${threadId}/opportunity`,
+    { opportunityStatus },
   );
   return response.data?.data;
 };
