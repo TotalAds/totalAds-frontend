@@ -57,13 +57,14 @@ function bounceStyles(bounceRate?: number, status?: string): string {
 
 function SenderAvatar({
   provider,
+  email,
 }: {
   provider: string;
   email?: string;
 }) {
   return (
     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white">
-      <ProviderLogo provider={provider} size="md" />
+      <ProviderLogo provider={provider} email={email} size="md" />
     </div>
   );
 }
@@ -209,7 +210,7 @@ function SendingAccountCard({
     <div className="rounded-md border border-slate-200 bg-white px-3 py-2 shadow-sm">
       <div className="flex items-start gap-2.5">
         <SenderAvatar
-          provider={account.senderProviderFamily || account.provider}
+          provider={account.provider === "smtp" ? (account.senderProviderFamily || account.provider) : account.provider}
           email={account.email}
         />
 
@@ -237,7 +238,8 @@ function SendingAccountCard({
                 <span className="font-medium text-slate-700">{senderName}</span>
                 <span className="mx-1 text-slate-300">·</span>
                 <ProviderLogo
-                  provider={account.senderProviderFamily || account.provider}
+                  provider={account.provider === "smtp" ? (account.senderProviderFamily || account.provider) : account.provider}
+                  email={account.email}
                   showLabel
                   size="sm"
                   labelClassName="text-[11px] font-medium text-slate-600"

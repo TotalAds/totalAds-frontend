@@ -551,6 +551,7 @@ export const LeadActivityTable: React.FC<LeadActivityTableProps> = ({
                       {lead.recipientProviderFamily ? (
                         <ProviderLogo
                           provider={lead.recipientProviderFamily}
+                          email={lead.toEmail}
                           showLabel
                           size="sm"
                         />
@@ -573,6 +574,7 @@ export const LeadActivityTable: React.FC<LeadActivityTableProps> = ({
                             <div className="mt-0.5">
                               <ProviderLogo
                                 provider={lead.senderProvider}
+                                email={lead.senderEmail}
                                 showLabel
                                 size="sm"
                                 labelClassName="text-[10px] text-gray-400"

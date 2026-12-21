@@ -2627,7 +2627,29 @@ export interface SenderHealthIssue {
   dnsWaitNote: string | null;
 }
 
-export interface SenderHealthAccount {
+export type InfrastructureHealthStatus = "healthy" | "warning" | "critical" | "unknown" | "checking";
+export type SenderOperationalState = "active" | "manually_paused" | "safety_paused" | "disconnected" | "deferred" | "error";
+
+export interface UnifiedSenderHealthFields {
+  workspaceId?: string | null;
+  infrastructureStatus?: InfrastructureHealthStatus;
+  infrastructureStatusReason?: string;
+  operationalState?: SenderOperationalState;
+  lastChecked?: string | null;
+  fresh?: boolean;
+  stale?: boolean;
+  checks?: Array<{
+    checkKey: string;
+    result: string;
+    lastChecked: string | null;
+    fresh: boolean;
+    technicalDetail: string | null;
+  }>;
+  affectedCampaigns?: Array<{ id: string; name: string; status: string; senderId: string }>;
+}
+
+export interface SenderHealthAccount extends UnifiedSenderHealthFields {
+  replyMonitoring?: string;
   senderId: string;
   email: string;
   provider: string;
@@ -2648,7 +2670,8 @@ export interface SenderHealthAccount {
   };
 }
 
-export interface SenderHealthDomain {
+export interface SenderHealthDomain extends UnifiedSenderHealthFields {
+  isolationLimited?: boolean;
   domain: string;
   provider: string;
   sesDomainId: string | null;
@@ -2676,7 +2699,7 @@ export interface SenderHealthDomain {
   coverage: SenderHealthAccount["coverage"];
 }
 
-export interface SenderHealthResponse {
+export interface SenderHealthResponse extends UnifiedSenderHealthFields {
   summary: { critical: number; recommended: number; building_history: number };
   scoredKeys: string[];
   domains: SenderHealthDomain[];

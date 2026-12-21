@@ -214,9 +214,12 @@ export function DomainAuthSetupDialog({
       setLoading(true);
       const data = await getSendingAccountDomainAuthGuide(account.id);
       setGuide(data);
+      return true;
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Failed to load DNS guide";
+      setGuide(null);
       toast.error(msg);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -231,9 +234,10 @@ export function DomainAuthSetupDialog({
   }, [open, account?.id, loadGuide]);
 
   const handleRecheck = async () => {
-    await loadGuide();
-    onRechecked?.();
-    toast.success("DNS status refreshed");
+    if (await loadGuide()) {
+      onRechecked?.();
+      toast.success("DNS status refreshed");
+    }
   };
 
   return (
@@ -282,9 +286,15 @@ export function DomainAuthSetupDialog({
             </div>
 
             {guide.steps.length === 0 ? (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-                All domain authentication records are set up. Click Re-check DNS to refresh status.
-              </div>
+              guide.domainAuth.applicable && guide.domainAuth.spf === true && guide.domainAuth.dkim === true && guide.domainAuth.dmarc === true ? (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                  SPF, DKIM and DMARC records were detected. This does not guarantee inbox placement.
+                </div>
+              ) : (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                  {guide.domainAuth.note || "No configuration steps are available for these checks yet. Recheck if the DNS configuration has changed."}
+                </div>
+              )
             ) : (
               <div className="space-y-3">
                 {guide.steps.map((step) => (
@@ -303,7 +313,12 @@ export function DomainAuthSetupDialog({
               )}
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="space-y-3 py-3 text-sm text-slate-600">
+            <p>Domain instructions could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => void handleRecheck()} disabled={loading}>Try again</Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

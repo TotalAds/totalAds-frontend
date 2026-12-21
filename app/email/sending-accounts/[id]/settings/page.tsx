@@ -248,11 +248,11 @@ export default function SendingAccountSettingsPage() {
     <>
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <Link
-          href="/email/sending-accounts"
+          href={`/email/sending-accounts?account=${encodeURIComponent(senderId)}`}
           className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-main hover:underline"
         >
           <IconArrowLeft className="h-4 w-4" />
-          Back to Sending Accounts
+          Back to account overview
         </Link>
 
         {/* Main Card */}
@@ -288,7 +288,8 @@ export default function SendingAccountSettingsPage() {
 
               <div className="flex items-center gap-2">
                 <ProviderLogo
-                  provider={account.senderProviderFamily || account.provider}
+                  provider={account.provider === "smtp" ? (account.senderProviderFamily || account.provider) : account.provider}
+                  email={account.email}
                   showLabel
                   size="sm"
                   labelClassName="text-xs font-medium text-slate-600"
@@ -462,7 +463,7 @@ export default function SendingAccountSettingsPage() {
                   </p>
                   {account.provider === "smtp" ? (
                     <div className="mt-3 flex items-center gap-2.5">
-                      <ProviderLogo provider={senderFamily} size="md" />
+                      <ProviderLogo provider={senderFamily} email={account.email} size="md" />
                       <select
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
                         value={senderFamily}
@@ -480,7 +481,8 @@ export default function SendingAccountSettingsPage() {
                   ) : (
                     <div className="mt-3">
                       <ProviderLogo
-                        provider={account.senderProviderFamily || account.provider}
+                        provider={account.provider}
+                        email={account.email}
                         showLabel
                         size="md"
                         labelClassName="text-sm text-slate-700"

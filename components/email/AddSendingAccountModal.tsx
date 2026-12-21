@@ -12,6 +12,7 @@ import {
 } from "@/components/email/SendingProviderCapabilitiesTable";
 import { SesConnectionStep } from "@/components/email/SesConnectionStep";
 import { SenderTrustIndicators } from "@/components/email/SenderTrustIndicators";
+import { ProviderLogo } from "@/components/email/ProviderLogo";
 import { SmtpAccountConnectWizard } from "@/components/email/SmtpAccountConnectWizard";
 import { SmtpBulkCsvUploadStep } from "@/components/email/SmtpBulkCsvUploadStep";
 import { SmtpBulkModeChoice } from "@/components/email/SmtpBulkModeChoice";
@@ -37,10 +38,7 @@ import {
   getCampaignZohoOAuthUrl,
 } from "@/utils/api/emailClient";
 import {
-  IconBrandGoogle,
-  IconBrandWindows,
   IconCheck,
-  IconCloud,
   IconMail,
   IconAlertTriangle,
 } from "@tabler/icons-react";
@@ -324,25 +322,25 @@ export function AddSendingAccountModal({
               {visibleConnectOptions.map((item) => {
                 const meta = {
                   ses: {
-                    icon: <IconCloud className="h-7 w-7 text-brand-main" />,
+                    icon: <ProviderLogo provider="ses" size="lg" />,
                     brand: "Amazon",
                     title: "AWS SES",
                     onClick: () => setStep("ses"),
                   },
                   gmail: {
-                    icon: <IconBrandGoogle className="h-7 w-7" />,
+                    icon: <ProviderLogo provider="google" size="lg" />,
                     brand: "Google",
                     title: "Gmail / Google Workspace",
                     onClick: () => startOAuthStep("gmail"),
                   },
                   outlook: {
-                    icon: <IconBrandWindows className="h-7 w-7 text-sky-600" />,
+                    icon: <ProviderLogo provider="outlook" size="lg" />,
                     brand: "Microsoft",
                     title: "Office 365 / Outlook",
                     onClick: () => startOAuthStep("outlook"),
                   },
                   zoho: {
-                    icon: <IconMail className="h-7 w-7 text-orange-600" />,
+                    icon: <ProviderLogo provider="zoho" size="lg" />,
                     brand: "Zoho",
                     title: "Zoho Mail / Workplace",
                     onClick: () => startOAuthStep("zoho"),

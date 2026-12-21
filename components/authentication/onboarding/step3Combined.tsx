@@ -14,11 +14,10 @@ import {
 } from "@/utils/api/emailClient";
 import { type OnboardingSendingMethod } from "@/utils/api/apiClient";
 import {
-  IconBrandGoogle,
-  IconBrandWindows,
   IconCheck,
   IconMail,
 } from "@tabler/icons-react";
+import { ProviderLogo } from "@/components/email/ProviderLogo";
 import { SmtpAccountConnectWizard } from "@/components/email/SmtpAccountConnectWizard";
 
 interface Step3CombinedProps {
@@ -38,19 +37,19 @@ const SENDING_OPTIONS: {
     id: "gmail",
     title: "Continue with Google",
     description: "Connect Gmail or Google Workspace and start sending safely.",
-    icon: <IconBrandGoogle className="h-5 w-5 text-brand-main" />,
+    icon: <ProviderLogo provider="google" size="md" />,
   },
   {
     id: "outlook",
     title: "Continue with Microsoft",
     description: "Connect Outlook or Microsoft 365 for campaign delivery.",
-    icon: <IconBrandWindows className="h-5 w-5 text-brand-main" />,
+    icon: <ProviderLogo provider="outlook" size="md" />,
   },
   {
     id: "zoho",
     title: "Continue with Zoho",
     description: "Connect Zoho Mail or Zoho Workplace for campaign delivery.",
-    icon: <IconMail className="h-5 w-5 text-orange-600" />,
+    icon: <ProviderLogo provider="zoho" size="md" />,
   },
   {
     id: "smtp",
