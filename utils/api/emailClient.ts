@@ -3376,6 +3376,8 @@ export type InboxReplyCategory =
   | "unsubscribe"
   | "other";
 
+export type InboxListCategory = InboxReplyCategory | "all" | "interested" | "replied";
+
 export type InboxThreadSummary = {
   id: string;
   campaignId: string;
@@ -3430,6 +3432,9 @@ export type InboxThreadDetail = {
     leadStatus: string | null;
     senderDisplayName: string | null;
     matchedQueueId: string | null;
+    sequenceStatus?: string | null;
+    sequenceStoppedReason?: string | null;
+    sequenceNextSendTime?: string | null;
   };
   messages: InboxMessage[];
   sequenceTimeline: InboxSequenceStep[];
@@ -3498,6 +3503,16 @@ export const updateInboxThreadCategory = async (
   const response = await emailClient.patch(
     `/api/inbox/threads/${threadId}/category`,
     { replyCategory },
+  );
+  return response.data?.data;
+};
+
+export const resumeInboxOooHold = async (
+  threadId: string,
+): Promise<{ id: string; resumed: boolean }> => {
+  const response = await emailClient.post(
+    `/api/inbox/threads/${threadId}/resume-sequence`,
+    {},
   );
   return response.data?.data;
 };

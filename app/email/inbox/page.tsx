@@ -16,6 +16,7 @@ import InboxReplyModal from "@/components/inbox/InboxReplyModal";
 import {
   INBOX_CATEGORIES,
   formatRelativeTime,
+  sequenceStateLabel,
   sequenceStepLabel,
 } from "@/components/inbox/inboxUtils";
 import {
@@ -33,8 +34,10 @@ import {
   listInboxThreads,
   listSendingAccounts,
   markInboxThreadRead,
+  resumeInboxOooHold,
   sendInboxReply,
   updateInboxThreadCategory,
+  type InboxListCategory,
   type InboxReplyCategory,
   type InboxThreadDetail,
   type InboxThreadSummary,
@@ -49,7 +52,7 @@ import {
 } from "@tabler/icons-react";
 
 type FilterState = {
-  category: InboxReplyCategory | "all";
+  category: InboxListCategory;
   unreadOnly: boolean;
   campaignId: string;
   senderId: string;
@@ -330,6 +333,17 @@ export default function InboxPage() {
     }
   };
 
+  const handleResumeHold = async () => {
+    if (!selectedId || !canEdit) return;
+    try {
+      await resumeInboxOooHold(selectedId);
+      toast.success("Sequence resumed");
+      await loadDetail(selectedId);
+    } catch (error) {
+      toast.error(getEmailServiceErrorMessage(error, "Failed to resume sequence"));
+    }
+  };
+
   const handleCategoryChange = async (category: InboxReplyCategory) => {
     if (!selectedId || !canEdit) return;
     try {
@@ -457,7 +471,7 @@ export default function InboxPage() {
                 onClick={() =>
                   setFilters((f) => ({
                     ...f,
-                    category: cat.id as InboxReplyCategory,
+                    category: cat.id as InboxListCategory,
                     unreadOnly: false,
                   }))
                 }
@@ -662,6 +676,12 @@ export default function InboxPage() {
                             : ""}
                         </p>
                         <p className="text-xs text-slate-500">
+                          {sequenceStateLabel(
+                            detail.thread.sequenceStatus,
+                            detail.thread.sequenceStoppedReason,
+                          )}
+                        </p>
+                        <p className="text-xs text-slate-500">
                           Lead status:{" "}
                           <span className="font-medium text-slate-700">
                             {detail.thread.leadStatus || "—"}
@@ -707,15 +727,29 @@ export default function InboxPage() {
                             }
                             className="mt-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
                           >
-                            {INBOX_CATEGORIES.filter((c) => c.id !== "all").map(
-                              (c) => (
+                            {INBOX_CATEGORIES.filter(
+                              (c) =>
+                                c.id !== "all" &&
+                                c.id !== "interested" &&
+                                c.id !== "replied",
+                            ).map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.label}
                                 </option>
-                              ),
-                            )}
+                              ))}
                           </select>
                         </label>
+                      ) : null}
+                      {canEdit &&
+                      detail.thread.sequenceStatus === "paused" &&
+                      detail.thread.sequenceStoppedReason === "ooo_hold" ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleResumeHold()}
+                          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Resume sequence
+                        </button>
                       ) : null}
                     </AccordionContent>
                   </AccordionItem>

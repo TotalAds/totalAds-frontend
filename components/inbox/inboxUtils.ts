@@ -1,10 +1,12 @@
 import type { InboxReplyCategory } from "@/utils/api/emailClient";
 
 export const INBOX_CATEGORIES: Array<{
-  id: InboxReplyCategory | "all";
+  id: InboxReplyCategory | "all" | "interested" | "replied";
   label: string;
 }> = [
   { id: "all", label: "All" },
+  { id: "interested", label: "Interested" },
+  { id: "replied", label: "Replied" },
   { id: "hot", label: "Hot" },
   { id: "warm", label: "Warm" },
   { id: "ooo", label: "Out of office" },
@@ -12,6 +14,20 @@ export const INBOX_CATEGORIES: Array<{
   { id: "unsubscribe", label: "Unsubscribe" },
   { id: "other", label: "Other" },
 ];
+
+export function sequenceStateLabel(
+  status?: string | null,
+  stoppedReason?: string | null,
+): string {
+  if (status === "replied") return "Sequence stopped";
+  if (status === "paused" && stoppedReason === "ooo_hold") {
+    return "Sequence held (out of office)";
+  }
+  if (status === "paused") return "Sequence paused";
+  if (status === "completed") return "Sequence completed";
+  if (status === "active") return "Sequence active";
+  return "Sequence status unknown";
+}
 
 export function categoryLabel(category: InboxReplyCategory | string): string {
   return (
