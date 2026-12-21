@@ -10,6 +10,7 @@ type Reply = {
   leadName: string | null;
   leadEmail: string;
   label: string;
+  category?: string;
 };
 
 export function RecentRepliesCard({ replies }: { replies: Reply[] }) {
@@ -37,9 +38,16 @@ export function RecentRepliesCard({ replies }: { replies: Reply[] }) {
                   >
                     {avatarInitials(reply.leadName || reply.leadEmail)}
                   </div>
-                  <span className="text-sm font-medium text-slate-800">
-                    {reply.label}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-slate-800">
+                      {reply.label}
+                    </span>
+                    {reply.category ? (
+                      <span className="text-xs capitalize text-slate-500">
+                        {reply.category.replace(/_/g, " ")}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </Link>
             </li>

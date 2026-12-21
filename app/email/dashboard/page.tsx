@@ -267,8 +267,8 @@ export default function DashboardPage() {
           </section>
         )}
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {greeting}
             </h1>
@@ -276,12 +276,12 @@ export default function DashboardPage() {
               Here&apos;s how your client acquisition is progressing.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:justify-end">
             <select
               aria-label="Date range"
               value={range}
               onChange={(e) => setRange(Number(e.target.value) as RangeDays)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-800 sm:w-[150px]"
             >
               <option value={30}>Last 30 days</option>
               <option value={7}>Last 7 days</option>
@@ -290,7 +290,7 @@ export default function DashboardPage() {
               aria-label="Campaign filter"
               value={campaignId}
               onChange={(e) => setCampaignId(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800"
+              className="h-10 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-800 sm:w-[220px]"
             >
               <option value="">All campaigns</option>
               {dashboard.campaigns.map((campaign) => (
@@ -301,7 +301,7 @@ export default function DashboardPage() {
             </select>
             <Link
               href="/email/campaigns"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-main px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-main/90"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-main px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-main/90 sm:w-auto"
             >
               <IconPlus className="h-4 w-4" />
               New campaign
@@ -370,24 +370,63 @@ export default function DashboardPage() {
 
         <ContactPlanLimitBanner metrics={contactMetrics} />
 
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "Prospects", value: kpis.prospectsContacted },
-            { label: "Replies", value: kpis.replies },
-            { label: "Interested", value: kpis.interested },
-            { label: "Meetings", value: kpis.meetings },
+            {
+              label: "Prospects",
+              value: kpis.prospectsContacted,
+              hint: "Unique leads with a successful send",
+            },
+            {
+              label: "Replies",
+              value: kpis.replies,
+              hint: "Unique leads with a human reply. Out of office excluded",
+            },
+            {
+              label: "Interested",
+              value: kpis.interested,
+              hint: "Hot or Warm inbox replies, or marked Interested",
+            },
+            {
+              label: "Meetings",
+              value: kpis.meetings,
+              hint: "Leads marked Meeting booked. Not guessed from reply text",
+            },
           ].map((card) => (
             <div
               key={card.label}
-              className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
+              className="flex min-h-[132px] flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
             >
               <p className="text-sm font-medium text-slate-500">{card.label}</p>
               <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
                 {card.value.toLocaleString()}
               </p>
+              <p className="mt-2 text-xs leading-5 text-slate-500">{card.hint}</p>
             </div>
           ))}
         </section>
+
+        {kpis.replies > 0 && kpis.interested === 0 ? (
+          <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            {kpis.replies} human {kpis.replies === 1 ? "reply is" : "replies are"} in
+            this range, but none are Hot/Warm yet. Open{" "}
+            <Link href="/email/inbox" className="font-semibold text-brand-main hover:underline">
+              Inbox
+            </Link>
+            , set Category to Hot or Warm, or set Opportunity to Interested.
+          </p>
+        ) : null}
+
+        {kpis.interested > 0 && kpis.meetings === 0 ? (
+          <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            Meetings count only after you mark a thread{" "}
+            <span className="font-medium text-slate-800">Meeting booked</span> in{" "}
+            <Link href="/email/inbox" className="font-semibold text-brand-main hover:underline">
+              Inbox
+            </Link>
+            .
+          </p>
+        ) : null}
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-2">
