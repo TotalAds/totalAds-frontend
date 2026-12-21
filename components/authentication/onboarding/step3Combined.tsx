@@ -35,26 +35,26 @@ const SENDING_OPTIONS: {
 }[] = [
   {
     id: "gmail",
-    title: "Continue with Google",
-    description: "Connect Gmail or Google Workspace and start sending safely.",
+    title: "Google Workspace",
+    description: "Connect Gmail or Google Workspace. We'll test sending after you sign in.",
     icon: <ProviderLogo provider="google" size="md" />,
   },
   {
     id: "outlook",
-    title: "Continue with Microsoft",
-    description: "Connect Outlook or Microsoft 365 for campaign delivery.",
+    title: "Microsoft 365",
+    description: "Connect Outlook or Microsoft 365 with the same secure sign-in.",
     icon: <ProviderLogo provider="outlook" size="md" />,
   },
   {
     id: "zoho",
-    title: "Continue with Zoho",
+    title: "Zoho Mail",
     description: "Connect Zoho Mail or Zoho Workplace for campaign delivery.",
     icon: <ProviderLogo provider="zoho" size="md" />,
   },
   {
     id: "smtp",
-    title: "Custom SMTP",
-    description: "Use any SMTP provider with your own host and credentials.",
+    title: "Other provider",
+    description: "Use SMTP and IMAP if your mailbox is not Google, Microsoft, or Zoho.",
     icon: <IconMail className="h-5 w-5 text-brand-main" />,
   },
 ];
@@ -80,10 +80,11 @@ export function OnboardingStep3Combined({
   const connectedProvider = searchParams.get("connected");
 
   useEffect(() => {
-    if (!connectedProvider) return;
     listSendingAccounts()
       .then((accounts) => {
-        const target = accounts.find((account) => account.provider === connectedProvider);
+        const target = connectedProvider
+          ? accounts.find((account) => account.provider === connectedProvider)
+          : accounts[0];
         if (target) {
           setConnectedAccount(target);
         }
@@ -130,7 +131,7 @@ export function OnboardingStep3Combined({
   };
 
   const handleFinish = async () => {
-    const redirectTo = await onCompleteWithMethod(selected);
+    const redirectTo = await onCompleteWithMethod((connectedAccount?.provider || selected) as OnboardingSendingMethod);
     if (!redirectTo) return;
     const product =
       searchParams.get("product") || searchParams.get("app") || undefined;
@@ -149,10 +150,13 @@ export function OnboardingStep3Combined({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold text-text-100 mb-2">Connect your sending account</h2>
-      <p className="text-sm text-text-200 mb-4">
-        Choose Google, Microsoft, or Custom SMTP. You can also skip for now and
-        connect later from Sending Accounts.
+      <p className="text-sm text-slate-600">
+        Sending from your real mailbox builds trust and keeps replies in one place.
+        You can connect later, but campaigns cannot launch until a mailbox is ready.
+      </p>
+      <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+        Mailbox credentials stay encrypted. LeadSnipper never shows passwords or
+        sign-in tokens in the browser.
       </p>
 
       <div className="space-y-3">
@@ -224,10 +228,10 @@ export function OnboardingStep3Combined({
         <button
           type="button"
           onClick={handleFinish}
-          disabled={isLoading || submitting}
+          disabled={!connectedAccount || isLoading || submitting}
           className="flex-1 py-3 px-4 text-sm font-medium text-white bg-brand-main rounded-lg hover:bg-brand-main/90 transition-colors disabled:opacity-50"
         >
-          Finish setup
+          Continue with this mailbox
         </button>
       </div>
       <button

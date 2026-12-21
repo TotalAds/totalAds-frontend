@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -136,8 +136,10 @@ interface CampaignAnalyticsData {
 
 export default function CampaignDetailsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const params = useParams();
   const campaignId = params.id as string;
+  const fromOnboarding = searchParams.get("from") === "onboarding";
 
   const [analytics, setAnalytics] = useState<CampaignAnalyticsData | null>(null);
   const [enhancedAnalytics, setEnhancedAnalytics] = useState<EnhancedCampaignAnalytics | null>(null);
@@ -331,7 +333,9 @@ export default function CampaignDetailsPage() {
           <Loader2 className="h-10 w-10 animate-spin text-slate-400 mx-auto mb-4" />
           <p className="text-slate-700 text-xl font-semibold mb-4">Campaign not found</p>
           <button
-            onClick={() => router.back()}
+            onClick={() =>
+              fromOnboarding ? router.push("/onboarding") : router.back()
+            }
             className="text-blue-600 hover:text-blue-700 font-medium transition-colors"
           >
             ← Go back
@@ -346,7 +350,9 @@ export default function CampaignDetailsPage() {
       campaignId={campaignId}
       analytics={analytics}
       enhancedAnalytics={enhancedAnalytics}
-      onBack={() => router.push("/email/campaigns")}
+      onBack={() =>
+        router.push(fromOnboarding ? "/onboarding" : "/email/campaigns")
+      }
       onRefresh={() => fetchCampaignAnalytics({ silent: true })}
       stopping={stopping}
       setStopping={setStopping}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -21,6 +21,8 @@ import { IconArrowLeft } from "@tabler/icons-react";
 
 export default function CreateLeadPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnToOnboarding = searchParams.get("return") === "/onboarding";
   const [isLoading, setIsLoading] = useState(false);
   const [categories, setCategories] = useState<LeadCategory[]>([]);
   const [tags, setTags] = useState<LeadTag[]>([]);
@@ -105,7 +107,7 @@ export default function CreateLeadPage() {
       await emailClient.post("/api/leads", payload);
 
       toast.success("Lead created successfully");
-      router.push("/email/leads");
+      router.push(returnToOnboarding ? "/onboarding" : "/email/leads");
     } catch (error: unknown) {
       console.error("Failed to create lead:", error);
       const status = (error as { response?: { status?: number } })?.response
@@ -141,7 +143,9 @@ export default function CreateLeadPage() {
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">
           <button
-            onClick={() => router.back()}
+            onClick={() =>
+              returnToOnboarding ? router.push("/onboarding") : router.back()
+            }
             className="p-2 hover:bg-brand-main/10 rounded-lg transition-colors"
           >
             <IconArrowLeft size={24} className="text-text-100" />

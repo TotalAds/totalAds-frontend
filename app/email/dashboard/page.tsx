@@ -24,7 +24,14 @@ import {
   getDailyCounters,
   getSesCredentialsStatus,
 } from "@/utils/api/emailClient";
-import { getEmailProvider, type SesProvider } from "@/utils/api/apiClient";
+import apiClient, { getEmailProvider, type SesProvider } from "@/utils/api/apiClient";
+import {
+  hasOnboardingExited,
+  progressWasExited,
+  type AgencyOnboardingChecklist,
+  type AgencyOnboardingProgress,
+} from "@/lib/agencyOnboarding";
+import { trackEvent } from "@/utils/analytics/track";
 import { useEmailProvider } from "@/hooks/useEmailProvider";
 import {
   IconAlertTriangle,
@@ -61,6 +68,34 @@ export default function DashboardPage() {
   const [sesConnected, setSesConnected] = useState(true);
 
   const summary = analyticsSummary?.summary;
+  const [setup,setSetup] = useState<AgencyOnboardingProgress | null>(null);
+  const [checklist,setChecklist] = useState<AgencyOnboardingChecklist | null>(null);
+  const [setupLoaded,setSetupLoaded] = useState(false);
+  useEffect(()=>{
+    let active=true;
+    if(state.user) apiClient.get("/onboarding/agency").then(({data})=>{
+      if(!active) return;
+      try {
+        setSetup(
+          typeof data.progress === "string"
+            ? JSON.parse(data.progress)
+            : data.progress,
+        );
+      } catch {
+        setSetup(data.progress);
+      }
+      setChecklist(data.checklist || null);
+      setSetupLoaded(true);
+    }).catch(()=>{ if(active) setSetupLoaded(true); });
+    return ()=>{active=false;};
+  },[state.user?.id]);
+  useEffect(() => {
+    if (!checklist?.firstReplyReceived) return;
+    const key = "leadsnipper:first-reply-tracked";
+    if (localStorage.getItem(key) === "1") return;
+    trackEvent("first_reply_received");
+    localStorage.setItem(key, "1");
+  }, [checklist?.firstReplyReceived]);
   const rates = analyticsSummary?.rates;
   const savedGoals = useMemo(() => {
     const raw = state.user?.businessGoals;
@@ -165,11 +200,16 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!state.isLoading && state.isAuthenticated && state.user) {
-      if (!state.user.onboardingCompleted) {
+      if (
+        !state.user.onboardingCompleted &&
+        setupLoaded &&
+        !progressWasExited(setup) &&
+        !hasOnboardingExited()
+      ) {
         router.push("/onboarding");
       }
     }
-  }, [state.isLoading, state.isAuthenticated, state.user, router]);
+  }, [state.isLoading, state.isAuthenticated, state.user, router, setupLoaded, setup?.exited]);
 
   useEffect(() => {
     if (workspaceLoading || !activeWorkspace) return;
@@ -246,6 +286,27 @@ export default function DashboardPage() {
         {role && role !== "admin" && (
           <WorkspaceRoleBanner variant="dashboard" />
         )}
+        {setup && !setup.dismissed && <section className="rounded-xl border bg-white p-5">
+          <div className="flex items-center justify-between"><h2 className="font-semibold">Finish setting up LeadSnipper</h2><button className="text-sm" onClick={async()=>{
+            try { await apiClient.patch("/onboarding/agency/dismiss"); setSetup({...setup,dismissed:true}); }
+            catch {toast.error("Couldn’t dismiss the checklist. Try again.");}
+          }}>Dismiss</button></div>
+          <p className="mt-1 text-sm text-slate-600">These items follow your actual mailbox, prospects, and campaigns.</p>
+          <ul className="my-3 space-y-1 text-sm">
+            {[
+              [checklist?.agencyProfile ?? Boolean(setup.company),"Complete agency profile"],
+              [checklist?.mailboxConnected || hasConnectedSendingAccount || byoSesConnected,"Connect sending mailbox"],
+              ...(setup.goal==="monitor"?[]:[
+                [checklist?.prospectsImported || Boolean(contactMetrics?.contacts.total),"Import first prospects"],
+                [checklist?.campaignCreated || Boolean(summary?.totalCampaigns),"Create first campaign"],
+                [checklist?.campaignLaunched || Boolean(summary?.totalSent),"Launch first campaign"],
+              ]),
+            ].map(([done,label])=><li key={String(label)}>{done?"✓":"○"} {label}</li>)}
+          </ul>
+          {!state.user?.onboardingCompleted && (
+            <Link className="text-sm font-medium text-blue-700" href="/onboarding">Resume setup</Link>
+          )}
+        </section>}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-main">

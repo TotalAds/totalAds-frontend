@@ -12,11 +12,14 @@ import {
   Zap,
   AlertTriangle,
   RotateCcw,
+  LayoutTemplate,
 } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import toast from "react-hot-toast";
 
 import CreateEmailModal from "@/components/campaign-builder/CreateEmailModal";
+import { AgencyTemplatePickerModal } from "@/components/campaign-builder/AgencyTemplatePickerModal";
+import type { AgencyCampaignTemplate } from "@/lib/agencyCampaignTemplates";
 import {
   buildTokenSampleValuesFromLead,
   computePersonalizationCoverage,
@@ -263,7 +266,8 @@ export function SequenceTab({
       setInitialStepCount(steps.length);
       onRefresh?.();
     } catch (err: unknown) {
-      toast.error(getEmailServiceErrorMessage(err, "Failed to restart campaign"));
+      const message = getEmailServiceErrorMessage(err, "Failed to restart campaign");
+      if (message !== "Launch cancelled.") toast.error(message);
     } finally {
       setRestarting(false);
     }
@@ -273,6 +277,7 @@ export function SequenceTab({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const skipAutosaveRef = useRef(true);
   const hasUserEditedRef = useRef(false);
   const loadedSequenceSnapshotRef = useRef<string | null>(null);
@@ -476,6 +481,28 @@ export function SequenceTab({
     const newStep = createDefaultStep(steps.length + 1, maxDelay + 2);
     setSteps((prev) => [...prev, newStep]);
     setSelectedStepId(newStep.id);
+  };
+
+  const applyTemplate = (template: AgencyCampaignTemplate) => {
+    if (isLocked) return;
+    const templateSteps: SequenceStep[] = template.steps.map((step, index) => {
+      const variant = createDefaultVariant("A");
+      variant.subject = step.subject;
+      variant.body = step.body;
+      return {
+        id: `template-${template.id}-${index}-${Date.now()}`,
+        stepNumber: index + 1,
+        delayDays: index === 0 ? 0 : step.delayDays,
+        condition: index === 0 ? "always" : "if_not_replied",
+        variants: [variant],
+        activeVariantId: variant.id,
+      };
+    });
+    markSequenceEdited();
+    setSteps(templateSteps);
+    setSelectedStepId(templateSteps[0]?.id || "");
+    setTemplatePickerOpen(false);
+    toast.success(`${template.name} added — review each observation before sending.`);
   };
 
   const deleteStep = (stepId: string) => {
@@ -719,12 +746,21 @@ export function SequenceTab({
       {/* Left: step list */}
       <div className="flex w-72 shrink-0 flex-col border-r border-slate-200 bg-slate-50">
         <div className="border-b border-slate-200 p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Email Steps
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            {steps.length} step{steps.length !== 1 ? "s" : ""} in sequence
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Email Steps
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                {steps.length} step{steps.length !== 1 ? "s" : ""} in sequence
+              </p>
+            </div>
+            {!isLocked && (
+              <button type="button" onClick={() => setTemplatePickerOpen(true)} className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                <LayoutTemplate className="h-3.5 w-3.5" /> Templates
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
@@ -1021,21 +1057,36 @@ export function SequenceTab({
                     <Mail className="h-7 w-7 text-blue-500" />
                   </div>
                   <h3 className="mb-1 text-base font-semibold text-slate-900">
-                    Step {selectedStep.stepNumber} — Variant {activeVariant.label}
+                    {steps.length === 1 && selectedStep.stepNumber === 1
+                      ? "Start your campaign"
+                      : `Step ${selectedStep.stepNumber} — Variant ${activeVariant.label}`}
                   </h3>
                   <p className="mb-6 max-w-sm text-sm leading-relaxed text-slate-500">
-                    Write the email for this step. Add variants A/B to test different messages —
-                    one is picked at random per lead.
+                    {steps.length === 1 && selectedStep.stepNumber === 1
+                      ? "Choose a curated agency sequence, or write the first email yourself. You can edit every email before anything is sent."
+                      : "Write the email for this step. Add variants A/B to test different messages — one is picked at random per lead."}
                   </p>
                   {!isLocked && (
-                    <button
-                      type="button"
-                      onClick={() => openEmailEditor(selectedStep.id, activeVariant.id)}
-                      className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700"
-                    >
-                      <Mail className="h-4 w-4" />
-                      Write email
-                    </button>
+                    <div className="flex flex-wrap justify-center gap-3">
+                      {steps.length === 1 && selectedStep.stepNumber === 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setTemplatePickerOpen(true)}
+                          className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700"
+                        >
+                          <LayoutTemplate className="h-4 w-4" />
+                          Browse curated templates
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEmailEditor(selectedStep.id, activeVariant.id)}
+                        className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-sm transition-all ${steps.length === 1 && selectedStep.stepNumber === 1 ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" : "bg-blue-600 text-white hover:bg-blue-700"}`}
+                      >
+                        <Mail className="h-4 w-4" />
+                        Write email myself
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -1147,6 +1198,11 @@ export function SequenceTab({
           onApply={handleEmailApply}
         />
       )}
+      <AgencyTemplatePickerModal
+        open={templatePickerOpen}
+        onOpenChange={setTemplatePickerOpen}
+        onUseTemplate={applyTemplate}
+      />
       </div>
     </div>
   );

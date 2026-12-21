@@ -1,4 +1,5 @@
 "use client";
+import { PostalAddressGate } from "@/components/campaigns/PostalAddressGate";
 import { usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import React, { useEffect } from "react";
@@ -80,6 +81,7 @@ const Provider = ({ children }: { children: React.ReactNode }) => {
       <ThemeProvider>
         <AuthProvider>
           <WorkspaceProvider>
+          <PostalAddressGate />
           <PageViewTracker />
           <UtmInitializer />
           <AuthIdentify />

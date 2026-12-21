@@ -137,8 +137,8 @@ export default function SendCampaignPage() {
     } catch (error: any) {
       console.error("Failed to send campaign:", error);
       const errorMessage =
-        error.response?.data?.message || "Failed to send campaign";
-      toast.error(errorMessage);
+        error.response?.data?.message || error.message || "Failed to send campaign";
+      if (errorMessage !== "Launch cancelled.") toast.error(errorMessage);
     } finally {
       setSending(false);
     }

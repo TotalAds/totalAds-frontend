@@ -11,6 +11,7 @@ import AGGridWrapper from "@/components/common/AGGridWrapper";
 import { Button } from "@/components/ui/button";
 import WarmupStatusPanel from "@/components/warmup/WarmupStatusPanel";
 import { useAuthContext } from "@/context/AuthContext";
+import { hasOnboardingExited } from "@/lib/agencyOnboarding";
 import {
   deleteWarmupAccount,
   getWarmupAccounts,
@@ -74,7 +75,7 @@ export default function WarmupAccountsPage() {
 
   useEffect(() => {
     if (!state.isLoading && state.isAuthenticated && state.user) {
-      if (!state.user.onboardingCompleted) {
+      if (!state.user.onboardingCompleted && !hasOnboardingExited()) {
         router.push("/onboarding");
         return;
       }

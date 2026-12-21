@@ -650,7 +650,8 @@ export function LeadsTab({
       onLeadsAdded?.();
       await fetchCampaignLeads();
     } catch (err: unknown) {
-      toast.error(getEmailServiceErrorMessage(err, "Failed to restart campaign"));
+      const message = getEmailServiceErrorMessage(err, "Failed to restart campaign");
+      if (message !== "Launch cancelled.") toast.error(message);
     } finally {
       setRestarting(false);
     }

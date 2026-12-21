@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuthContext } from "@/context/AuthContext";
+import { hasOnboardingExited } from "@/lib/agencyOnboarding";
 import emailClient from "@/utils/api/emailClient";
 import { tokenStorage } from "@/utils/auth/tokenStorage";
 import { getBrowserTimezone, TIMEZONES } from "@/utils/timezones";
@@ -116,7 +117,7 @@ export default function ConnectWarmupAccountPage() {
 
   useEffect(() => {
     if (!state.isLoading && state.isAuthenticated && state.user) {
-      if (!state.user.onboardingCompleted) {
+      if (!state.user.onboardingCompleted && !hasOnboardingExited()) {
         router.push("/onboarding");
         return;
       }

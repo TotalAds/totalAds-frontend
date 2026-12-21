@@ -287,7 +287,8 @@ export function CampaignDetailPage({
       toast.success("Campaign launched! Emails are being queued.");
       onRefresh();
     } catch (error: unknown) {
-      toast.error(getEmailServiceErrorMessage(error, "Failed to launch campaign"));
+      const message = getEmailServiceErrorMessage(error, "Failed to launch campaign");
+      if (message !== "Launch cancelled.") toast.error(message);
     } finally {
       setLaunchingCampaign(false);
       setPendingLaunchWithVerification(null);
@@ -335,7 +336,8 @@ export function CampaignDetailPage({
       toast.success(res.message || "Campaign restarted! Pending emails queued.");
       onRefresh();
     } catch (error: unknown) {
-      toast.error(getEmailServiceErrorMessage(error, "Failed to restart campaign"));
+      const message = getEmailServiceErrorMessage(error, "Failed to restart campaign");
+      if (message !== "Launch cancelled.") toast.error(message);
     } finally {
       setRestartingCampaign(false);
     }

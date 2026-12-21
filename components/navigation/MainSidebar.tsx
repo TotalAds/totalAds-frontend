@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthContext } from "@/context/AuthContext";
+import { hasOnboardingExited, progressWasExited } from "@/lib/agencyOnboarding";
+import apiClient from "@/utils/api/apiClient";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { useEmailProvider } from "@/hooks/useEmailProvider";
 import { getSubscriptionInfo, SubscriptionInfo } from "@/utils/api/emailClient";
@@ -62,6 +64,8 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
   const [isHoverExpanded, setIsHoverExpanded] = useState(false);
   const hoverCollapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [subscriptionInfo, setSubscriptionInfo] = useState<SubscriptionInfo | null>(null);
+  const [onboardingExited, setOnboardingExited] = useState(false);
+  const showAppNav = Boolean(state.isAuthenticated);
 
   useEffect(() => {
     const savedState = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
@@ -83,6 +87,20 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
       fetchData();
     }
   }, [state.isAuthenticated]);
+
+  useEffect(() => {
+    if (!state.isAuthenticated || user?.onboardingCompleted) {
+      setOnboardingExited(false);
+      return;
+    }
+    if (hasOnboardingExited()) setOnboardingExited(true);
+    apiClient
+      .get("/onboarding/agency")
+      .then(({ data }) => {
+        if (progressWasExited(data.progress)) setOnboardingExited(true);
+      })
+      .catch(() => undefined);
+  }, [state.isAuthenticated, user?.onboardingCompleted]);
 
   const toggleCollapse = () => {
     const newState = !isCollapsed;
@@ -107,7 +125,7 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
   const navSections: NavSection[] = useMemo(() => {
     const sections: NavSection[] = [];
 
-    if (user?.onboardingCompleted) {
+    if (showAppNav) {
       const mainItems = [
         {
           name: "Dashboard",
@@ -181,7 +199,7 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
     });
 
     return sections;
-  }, [user?.onboardingCompleted, showDomainsNav, canManageMembers]);
+  }, [showAppNav, showDomainsNav, canManageMembers]);
 
   const getBadgeClasses = (color?: "green" | "yellow" | "blue") => {
     switch (color) {
@@ -296,7 +314,7 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
                 <IconX className="h-5 w-5" />
               </button>
 
-              {user?.onboardingCompleted && (
+              {showAppNav && (
                 <div className={cn("mt-4", !showExpandedChrome && "px-0")}>
                   <WorkspaceSwitcher
                     collapsed={!showExpandedChrome}
