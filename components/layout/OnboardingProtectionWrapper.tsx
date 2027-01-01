@@ -1,60 +1,29 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuthContext } from "@/context/AuthContext";
 import { isAuthFreePath } from "@/utils/auth/publicPaths";
-import { protectRoute } from "@/utils/onboarding/onboardingCheck";
 
-/**
- * Global wrapper component that ensures onboarding is mandatory for all protected routes
- * This component redirects users to onboarding if they haven't completed it
- */
+// Keep protected pages unmounted while verification is pending.
 export const OnboardingProtectionWrapper: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
   const router = useRouter();
   const pathname = usePathname();
   const { state } = useAuthContext();
-  const [isChecking, setIsChecking] = useState(true);
+  const protectedPage = !isAuthFreePath(pathname);
+  const pendingVerification =
+    protectedPage && state.isAuthenticated && !state.user?.emailVerified;
 
   useEffect(() => {
-    const checkAndProtect = async () => {
-      // Public pages (unsubscribe, invite, auth screens) never require a session
-      if (isAuthFreePath(pathname)) {
-        setIsChecking(false);
-        return;
-      }
+    if (pendingVerification && !state.isLoading) {
+      router.replace("/verify-email");
+    }
+  }, [pendingVerification, state.isLoading, router]);
 
-      // Wait for auth context to finish loading
-      if (state.isLoading) {
-        return;
-      }
-      setIsChecking(true);
-
-      try {
-        // const status = await protectRoute(pathname);
-        // // If protection is needed, redirect
-        // if (status && status.shouldRedirect) {
-        //   router.push(status.redirectPath);
-        // }
-      } catch (error) {
-        console.error("Error in onboarding protection:", error);
-        // On error, redirect to login for safety (never on auth-free pages)
-        if (!isAuthFreePath(pathname)) {
-          router.push("/login");
-        }
-      } finally {
-        setIsChecking(false);
-      }
-    };
-
-    checkAndProtect();
-  }, [pathname, state.isLoading, router]);
-
-  // Show loading state while checking
-  if (isChecking && state.isLoading && !isAuthFreePath(pathname)) {
+  if (pendingVerification || (protectedPage && state.isLoading && !state.user)) {
     return (
       <div className="min-h-screen bg-bg-100 flex items-center justify-center">
         <div className="text-center">

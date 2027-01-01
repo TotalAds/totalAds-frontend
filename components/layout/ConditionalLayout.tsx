@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 
-import EmailVerificationBanner from "@/components/common/EmailVerificationBanner";
 import WorkspaceLimitBanner from "@/components/workspace/WorkspaceLimitBanner";
 import { useAuthContext } from "@/context/AuthContext";
 import { cn } from "@/utils/cn";
@@ -42,7 +41,7 @@ const ConditionalLayout: React.FC<ConditionalLayoutProps> = ({ children }) => {
   // Load subscription status to check for expired trial/plan
   useEffect(() => {
     const fetchSubStatus = async () => {
-      if (!isAuthenticated) {
+      if (!isAuthenticated || !state.user?.emailVerified) {
         setSubStatus(null);
         setSubSource(null);
         return;
@@ -57,7 +56,7 @@ const ConditionalLayout: React.FC<ConditionalLayoutProps> = ({ children }) => {
     };
 
     fetchSubStatus();
-  }, [isAuthenticated, pathname, searchParams]);
+  }, [isAuthenticated, state.user?.emailVerified, pathname, searchParams]);
 
   // Define paths that should not have navbar and footer
   const authPaths = [
@@ -184,12 +183,6 @@ const ConditionalLayout: React.FC<ConditionalLayoutProps> = ({ children }) => {
               : (showExpiredOverlay ? "overflow-hidden" : "overflow-auto")
           )}
         >
-          {/* Email Verification Banner - only show for authenticated users with unverified email */}
-          {isAuthenticated && state.user && !state.user.emailVerified && (
-            <div className="p-4">
-              <EmailVerificationBanner variant="banner" />
-            </div>
-          )}
           {isAuthenticated && !isSocialRoute && <WorkspaceLimitBanner />}
           {isSocialRoute && isAuthenticated ? (
             <SocialLimitShell>{children}</SocialLimitShell>

@@ -56,7 +56,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshWorkspaces = useCallback(async () => {
-    if (!state.isAuthenticated) {
+    if (!state.isAuthenticated || !state.user?.emailVerified) {
       setWorkspaces([]);
       setBillingAccount(null);
       setIsLoading(false);
@@ -89,7 +89,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [state.isAuthenticated]);
+  }, [state.isAuthenticated, state.user?.emailVerified]);
 
   useEffect(() => {
     refreshWorkspaces();

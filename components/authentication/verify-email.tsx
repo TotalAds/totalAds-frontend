@@ -50,7 +50,7 @@ const VerifyEmailComponent: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [resent, setResent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [timeRemaining, setTimeRemaining] = useState(5 * 60); // 5 minutes in seconds
+  const [timeRemaining, setTimeRemaining] = useState(15 * 60);
 
   useEffect(() => {
     // If already verified, go to onboarding or dashboard
@@ -59,7 +59,7 @@ const VerifyEmailComponent: React.FC = () => {
     }
   }, [user, router, searchParams]);
 
-  // Session timeout for verification pending state (5 minutes)
+  // Session timeout for verification pending state (15 minutes)
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeRemaining((prev) => {
@@ -90,6 +90,7 @@ const VerifyEmailComponent: React.FC = () => {
     setError(null);
     try {
       await resendVerificationCode();
+      setTimeRemaining(15 * 60);
       setResent(true);
       toast.success("Verification email sent. Please check your inbox.");
     } catch (err) {

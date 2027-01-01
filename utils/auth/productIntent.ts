@@ -141,6 +141,11 @@ export function resolvePostAuthPath(
   }
 ): string {
   const redirect = getSafeRedirectPath(searchParams);
+  if (!user.emailVerified) {
+    const params = new URLSearchParams();
+    if (redirect) params.set("redirect", redirect);
+    return buildUrlWithProduct("/verify-email", product, params);
+  }
   if (redirect) return redirect;
   return getPostAuthRedirectPath(product, user);
 }
