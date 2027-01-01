@@ -9,35 +9,25 @@ import OnboardingProtectionWrapper from "@/components/layout/OnboardingProtectio
 import { AuthProvider, useAuthContext } from "@/context/AuthContext";
 import { WorkspaceProvider } from "@/context/WorkspaceContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import { identifyUser, resetIdentity } from "@/utils/analytics/track";
+import {
+  identifyUser,
+  resetIdentity,
+  trackEvent,
+  initializeAnalytics,
+} from "@/utils/analytics/track";
 import { getUtmForAnalytics, initUtmTracking } from "@/utils/analytics/utm";
 import { PostHogProvider } from "@posthog/react";
 
-// Initialize PostHog once
-const useInitPosthog = () => {
-  useEffect(() => {
-    const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-    if (!key) return;
-    posthog.init(key, {
-      api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-      autocapture: true,
-      capture_pageview: false, // we'll handle SPA pageviews manually
-      capture_pageleave: true,
-    });
-  }, []);
-};
-
-const PageViewTracker: React.FC = () => {
+const PageViewTracker = () => {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const last = React.useRef("");
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!(posthog as any)?.capture) return;
-    (posthog as any).capture("$pageview", {
-      $current_url: window.location.href,
-      app: "frontend",
+    if (last.current === pathname) return;
+    last.current = pathname;
+    trackEvent("$pageview", {
+      $current_url: window.location.origin + pathname,
     });
-  }, [pathname, searchParams]);
+  }, [pathname]);
   return null;
 };
 
@@ -47,12 +37,9 @@ const UtmInitializer: React.FC = () => {
   useEffect(() => {
     if (typeof window === "undefined") return;
     initUtmTracking();
-    try {
-      const props = getUtmForAnalytics();
-      if ((posthog as any)?.register) {
-        (posthog as any).register(props);
-      }
-    } catch {}
+    void initializeAnalytics().then(() => {
+      if (posthog.__loaded) posthog.register(getUtmForAnalytics());
+    });
   }, [pathname, searchParams]);
   return null;
 };
@@ -61,6 +48,7 @@ const AuthIdentify: React.FC = () => {
   const { state } = useAuthContext();
   const { isAuthenticated, user } = state;
   useEffect(() => {
+    if (state.isLoading) return;
     if (isAuthenticated && user) {
       identifyUser({
         id: (user as any).id,
@@ -70,47 +58,48 @@ const AuthIdentify: React.FC = () => {
     } else {
       resetIdentity();
     }
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, user, state.isLoading]);
   return null;
 };
 
 const Provider = ({ children }: { children: React.ReactNode }) => {
-  useInitPosthog();
   return (
     <PostHogProvider client={posthog}>
       <ThemeProvider>
         <AuthProvider>
           <WorkspaceProvider>
-          <PostalAddressGate />
-          <PageViewTracker />
-          <UtmInitializer />
-          <AuthIdentify />
-          <OnboardingProtectionWrapper>{children}</OnboardingProtectionWrapper>
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              duration: 4000,
-              style: {
-                background: "#ffffff",
-                color: "#1e293b",
-                border: "1px solid #e2e8f0",
-                boxShadow:
-                  "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-              },
-              success: {
-                iconTheme: {
-                  primary: "#22c55e",
-                  secondary: "#fff",
+            <PostalAddressGate />
+            <UtmInitializer />
+            <AuthIdentify />
+            <PageViewTracker />
+            <OnboardingProtectionWrapper>
+              {children}
+            </OnboardingProtectionWrapper>
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                duration: 4000,
+                style: {
+                  background: "#ffffff",
+                  color: "#1e293b",
+                  border: "1px solid #e2e8f0",
+                  boxShadow:
+                    "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                 },
-              },
-              error: {
-                iconTheme: {
-                  primary: "#ef4444",
-                  secondary: "#fff",
+                success: {
+                  iconTheme: {
+                    primary: "#22c55e",
+                    secondary: "#fff",
+                  },
                 },
-              },
-            }}
-          />
+                error: {
+                  iconTheme: {
+                    primary: "#ef4444",
+                    secondary: "#fff",
+                  },
+                },
+              }}
+            />
           </WorkspaceProvider>
         </AuthProvider>
       </ThemeProvider>

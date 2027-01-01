@@ -17,13 +17,20 @@ export const OnboardingProtectionWrapper: React.FC<{
   const pendingVerification =
     protectedPage && state.isAuthenticated && !state.user?.emailVerified;
 
+  const pendingSetup = pathname.startsWith("/email/") && protectedPage &&
+    state.user?.emailVerified && !state.user.onboardingCompleted && !state.user.onboardingSkipped;
+  const needsLogin = !state.isAuthenticated && protectedPage &&
+    (pathname.startsWith("/email/") || pathname === "/onboarding");
+
   useEffect(() => {
     if (pendingVerification && !state.isLoading) {
       router.replace("/verify-email");
+    } else if (!state.isLoading && (pendingSetup || needsLogin)) {
+      router.replace(needsLogin ? "/login" : "/onboarding");
     }
-  }, [pendingVerification, state.isLoading, router]);
+  }, [pendingVerification, pendingSetup, needsLogin, state.isLoading, router]);
 
-  if (pendingVerification || (protectedPage && state.isLoading && !state.user)) {
+  if (pendingVerification || pendingSetup || needsLogin || (protectedPage && state.isLoading && !state.user)) {
     return (
       <div className="min-h-screen bg-bg-100 flex items-center justify-center">
         <div className="text-center">

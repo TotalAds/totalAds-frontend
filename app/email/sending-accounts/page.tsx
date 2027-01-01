@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -405,16 +406,17 @@ function SendingAccountsContent({ canEdit }: { canEdit: boolean }) {
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-slate-950">Sending Accounts</h1>
             <p className="text-sm text-slate-500">Manage your mailboxes and sending health.</p>
+            <Guide healthReady={!!selected && !!selectedHealth && !healthLoading && !healthError} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void refreshAll()} disabled={busy || loading || healthLoading} className="h-8 gap-2">
               <IconRefresh className={`h-4 w-4 ${loading || healthLoading ? "animate-spin" : ""}`} />Refresh
             </Button>
-            {canEdit && <Button size="sm" onClick={() => openAddModal()} className="h-8 gap-2"><IconPlus className="h-4 w-4" />Add account</Button>}
+            {canEdit && <Button data-guide="connect" size="sm" onClick={() => openAddModal()} className="h-8 gap-2"><IconPlus className="h-4 w-4" />Add account</Button>}
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1440px] space-y-3 px-4 py-3 sm:px-6">
+      <main data-guide="account-list" className="mx-auto max-w-[1440px] space-y-3 px-4 py-3 sm:px-6">
         {bulkImportJobIds.map((jobId) => (
           <SmtpBulkImportBanner key={jobId} jobId={jobId} onCompleted={refreshAll}
             onDismissed={(id) => setBulkImportJobIds((prev) => prev.filter((x) => x !== id))} />

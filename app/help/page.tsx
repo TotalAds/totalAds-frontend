@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect } from "react";
@@ -93,6 +94,7 @@ export default function HelpPage() {
           </Link>
         </div>
 
+        <Guide />
         {tickets.length === 0 ? (
           <div className="bg-bg-100 rounded-2xl border border-bg-200 p-10 text-center">
             <div className="w-14 h-14 bg-bg-200 rounded-full flex items-center justify-center mx-auto mb-4">

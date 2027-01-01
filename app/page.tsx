@@ -31,7 +31,7 @@ export default function Home() {
         }
 
         // Force user to LeadSnipper onboarding or email dashboard
-        const emailOnboardingComplete = user.onboardingCompleted;
+        const emailOnboardingComplete = user.onboardingCompleted || user.onboardingSkipped;
 
         if (!emailOnboardingComplete) {
           router.push("/onboarding");

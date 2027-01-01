@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import {
   ArrowLeft,
   BarChart2,
@@ -379,6 +380,7 @@ export function CampaignDetailPage({
 
             {/* Action buttons */}
             <div className="flex items-center gap-2 shrink-0">
+              <Guide />
               {/* Download report */}
               {!isDraft && !isVerifying && (
                 <button
@@ -442,7 +444,7 @@ export function CampaignDetailPage({
               {/* Launch (draft) */}
               {isDraft && (
                 <button
-                  onClick={handleLaunch}
+                  data-guide="launch" onClick={handleLaunch}
                   disabled={launchingCampaign}
                   className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-all hover:shadow-md disabled:opacity-50"
                 >
@@ -480,7 +482,7 @@ export function CampaignDetailPage({
               return (
                 <button
                   key={id}
-                  onClick={() => setActiveTab(id)}
+                  data-guide={"tab-"+id} onClick={() => setActiveTab(id)}
                   className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all ${
                     isActive
                       ? "border-blue-600 text-blue-600"

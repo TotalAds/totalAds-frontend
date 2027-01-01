@@ -96,7 +96,8 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
     if (hasOnboardingExited()) setOnboardingExited(true);
     apiClient
       .get("/onboarding/agency")
-      .then(({ data }) => {
+      .then(({ data: body }) => {
+        const data = body.payload ?? body;
         if (progressWasExited(data.progress)) setOnboardingExited(true);
       })
       .catch(() => undefined);
@@ -351,6 +352,7 @@ const MainSidebar: React.FC<MainSidebarProps> = ({ isOpen, onClose }) => {
                         <Link
                           key={item.name}
                           href={item.href}
+                          data-guide={item.href.split("/").pop()}
                           onClick={() => {
                             if (window.innerWidth < 768) onClose();
                           }}

@@ -146,7 +146,7 @@ export function resolvePostAuthPath(
     if (redirect) params.set("redirect", redirect);
     return buildUrlWithProduct("/verify-email", product, params);
   }
-  if (redirect) return redirect;
+  if (redirect && (user.onboardingCompleted || redirect.startsWith("/email/workspaces/invite"))) return redirect;
   return getPostAuthRedirectPath(product, user);
 }
 

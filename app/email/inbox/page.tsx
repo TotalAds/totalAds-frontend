@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import {
   useCallback,
   useEffect,
@@ -420,7 +421,8 @@ export default function InboxPage() {
     <div className="flex h-[calc(100vh-4rem)] flex-col gap-3 p-4 md:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 shrink-0">
-          <h1 className="text-xl font-semibold text-slate-900">Inbox</h1>
+          <h1 data-guide="inbox-header" className="text-xl font-semibold text-slate-900">Inbox</h1>
+          <Guide />
           <p className="text-sm text-slate-500">
             Replies from connected sending accounts, tagged and ready to answer.
           </p>

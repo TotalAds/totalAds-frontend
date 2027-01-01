@@ -167,7 +167,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       }
       dispatch({ type: "LOGIN_SUCCESS", payload: user });
       trackEvent("login_success", {
-        email: user.email,
         product: product || "unknown",
       });
       return user; // Return user data for successful redirect
@@ -177,7 +176,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         type: "LOGIN_ERROR",
         payload: message,
       });
-      trackEvent("login_error", { reason: message, product: product || "unknown" });
+      trackEvent("login_error", { product: product || "unknown" });
       throw error;
     }
   };
@@ -219,7 +218,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       }
       dispatch({ type: "REGISTER_SUCCESS", payload: user });
       trackEvent("register_success", {
-        email: user.email,
         product: product || "unknown",
       });
       return user; // Return user data for successful redirect
@@ -231,7 +229,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         payload: message,
       });
       trackEvent("register_error", {
-        reason: message,
         product: product || "unknown",
       });
       throw error;

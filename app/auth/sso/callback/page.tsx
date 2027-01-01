@@ -48,15 +48,15 @@ function SsoCallbackInner() {
         await refreshUser();
 
         const returnTo = searchParams.get("returnTo");
-        if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+        if (user?.emailVerified && (user.onboardingCompleted || user.onboardingSkipped) && returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
           router.replace(returnTo);
           return;
         }
 
         const product = parseProduct(user?.signupProduct ?? null) || "leadsnipper";
         const path = resolvePostAuthPath(searchParams, product, {
-          emailVerified: user?.emailVerified ?? true,
-          onboardingCompleted: user?.onboardingCompleted ?? false,
+          emailVerified: user?.emailVerified ?? false,
+          onboardingCompleted: Boolean(user?.onboardingCompleted || user?.onboardingSkipped),
           socialOnboardingCompleted: user?.socialOnboardingCompleted ?? false,
         });
         router.replace(path);

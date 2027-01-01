@@ -1,7 +1,7 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 
@@ -22,14 +22,7 @@ import {
   getSesCredentialsStatus,
   type AcquisitionDashboard,
 } from "@/utils/api/emailClient";
-import apiClient, { getEmailProvider, type SesProvider } from "@/utils/api/apiClient";
-import {
-  hasOnboardingExited,
-  progressWasExited,
-  type AgencyOnboardingChecklist,
-  type AgencyOnboardingProgress,
-} from "@/lib/agencyOnboarding";
-import { trackEvent } from "@/utils/analytics/track";
+import { getEmailProvider, type SesProvider } from "@/utils/api/apiClient";
 import { useEmailProvider } from "@/hooks/useEmailProvider";
 import {
   IconAlertTriangle,
@@ -49,7 +42,6 @@ function greetingForNow(name?: string | null) {
 }
 
 export default function DashboardPage() {
-  const router = useRouter();
   const { state } = useAuthContext();
   const { role, activeWorkspace, isLoading: workspaceLoading } = useWorkspace();
   const {
@@ -69,65 +61,6 @@ export default function DashboardPage() {
   const [range, setRange] = useState<RangeDays>(30);
   const [campaignId, setCampaignId] = useState("");
   const [sesConnected, setSesConnected] = useState(true);
-
-  const [setup, setSetup] = useState<AgencyOnboardingProgress | null>(null);
-  const [checklist, setChecklist] = useState<AgencyOnboardingChecklist | null>(
-    null,
-  );
-  const [setupLoaded, setSetupLoaded] = useState(false);
-  useEffect(() => {
-    let active = true;
-    if (state.user)
-      apiClient
-        .get("/onboarding/agency")
-        .then(({ data }) => {
-          if (!active) return;
-          try {
-            setSetup(
-              typeof data.progress === "string"
-                ? JSON.parse(data.progress)
-                : data.progress,
-            );
-          } catch {
-            setSetup(data.progress);
-          }
-          setChecklist(data.checklist || null);
-          setSetupLoaded(true);
-        })
-        .catch(() => {
-          if (active) setSetupLoaded(true);
-        });
-    return () => {
-      active = false;
-    };
-  }, [state.user?.id]);
-  useEffect(() => {
-    if (!checklist?.firstReplyReceived) return;
-    const key = "leadsnipper:first-reply-tracked";
-    if (localStorage.getItem(key) === "1") return;
-    trackEvent("first_reply_received");
-    localStorage.setItem(key, "1");
-  }, [checklist?.firstReplyReceived]);
-
-  useEffect(() => {
-    if (!state.isLoading && state.isAuthenticated && state.user) {
-      if (
-        !state.user.onboardingCompleted &&
-        setupLoaded &&
-        !progressWasExited(setup) &&
-        !hasOnboardingExited()
-      ) {
-        router.push("/onboarding");
-      }
-    }
-  }, [
-    state.isLoading,
-    state.isAuthenticated,
-    state.user,
-    router,
-    setupLoaded,
-    setup?.exited,
-  ]);
 
   useEffect(() => {
     if (workspaceLoading || !activeWorkspace) return;
@@ -199,73 +132,8 @@ export default function DashboardPage() {
         {role && role !== "admin" && (
           <WorkspaceRoleBanner variant="dashboard" />
         )}
-        {setup && !setup.dismissed && (
-          <section className="rounded-xl border bg-white p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">Finish setting up LeadSnipper</h2>
-              <button
-                className="text-sm"
-                onClick={async () => {
-                  try {
-                    await apiClient.patch("/onboarding/agency/dismiss");
-                    setSetup({ ...setup, dismissed: true });
-                  } catch {
-                    toast.error("Couldn’t dismiss the checklist. Try again.");
-                  }
-                }}
-              >
-                Dismiss
-              </button>
-            </div>
-            <p className="mt-1 text-sm text-slate-600">
-              These items follow your actual mailbox, prospects, and campaigns.
-            </p>
-            <ul className="my-3 space-y-1 text-sm">
-              {[
-                [
-                  checklist?.agencyProfile ?? Boolean(setup.company),
-                  "Complete agency profile",
-                ],
-                [
-                  checklist?.mailboxConnected ||
-                    hasConnectedSendingAccount ||
-                    byoSesConnected,
-                  "Connect sending mailbox",
-                ],
-                ...(setup.goal === "monitor"
-                  ? []
-                  : [
-                      [
-                        checklist?.prospectsImported ||
-                          Boolean(contactMetrics?.contacts.total),
-                        "Import first prospects",
-                      ],
-                      [
-                        checklist?.campaignCreated ||
-                          dashboard.campaigns.length > 0,
-                        "Create first campaign",
-                      ],
-                      [
-                        checklist?.campaignLaunched || kpis.emailsSent > 0,
-                        "Launch first campaign",
-                      ],
-                    ]),
-              ].map(([done, label]) => (
-                <li key={String(label)}>
-                  {done ? "✓" : "○"} {label}
-                </li>
-              ))}
-            </ul>
-            {!state.user?.onboardingCompleted && (
-              <Link
-                className="text-sm font-medium text-blue-700"
-                href="/onboarding"
-              >
-                Resume setup
-              </Link>
-            )}
-          </section>
-        )}
+        <Guide />
+        {!state.user?.onboardingCompleted && <Link className="text-sm text-blue-700" href="/onboarding">Resume setup</Link>}
 
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
@@ -429,7 +297,7 @@ export default function DashboardPage() {
         ) : null}
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-2">
+          <div data-guide="funnel" className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-sm lg:col-span-2">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">
                 Acquisition funnel
@@ -451,12 +319,12 @@ export default function DashboardPage() {
               ]}
             />
           </div>
-          <InfrastructureHealthCard
+          <div data-guide="health"><InfrastructureHealthCard
             healthyMailboxes={dashboard.secondary.healthyMailboxes}
             totalMailboxes={dashboard.secondary.totalMailboxes}
             activeIncidents={dashboard.secondary.activeIncidents}
             followUpsPending={dashboard.secondary.followUpsPending}
-          />
+          /></div>
         </section>
 
         <CampaignPerformanceTable rows={dashboard.campaignPerformance} />

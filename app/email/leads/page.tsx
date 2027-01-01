@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -406,11 +407,12 @@ export default function LeadsPage() {
             <p className="text-sm text-text-200">
               Manage and organize your email leads
             </p>
+            <Guide />
           </div>
           <div className="flex items-center gap-3">
             {canEdit && (
               <>
-                <button
+                <button data-guide="upload"
                   onClick={async () => {
                     try {
                       const activeJobsResult = await checkActiveBulkUploadJobs();

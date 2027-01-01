@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "@/utils/analytics/track";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -35,7 +36,7 @@ function onboardingPathAfterVerify(
 
   return resolvePostAuthPath(searchParams, product, {
     emailVerified: true,
-    onboardingCompleted: user?.onboardingCompleted ?? false,
+    onboardingCompleted: Boolean(user?.onboardingCompleted || user?.onboardingSkipped),
     socialOnboardingCompleted: user?.socialOnboardingCompleted ?? false,
   });
 }
@@ -111,6 +112,7 @@ const VerifyEmailComponent: React.FC = () => {
     setError(null);
     try {
       await verifyEmailApi(code.trim().toUpperCase());
+      trackEvent("email_verified");
       await refreshUser();
       const refreshedUser = await getCurrentUser();
       toast.success("Email verified successfully!");

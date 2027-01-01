@@ -89,7 +89,7 @@ export const initUtmTracking = () => {
     try {
       trackEvent("utm_captured", {
         ...fromUrl,
-        utm_capture_url: window.location.href,
+        utm_capture_url: window.location.origin + window.location.pathname,
       });
     } catch {}
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Guide } from "@/components/guide/Guide";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -26,6 +27,7 @@ import { getCampaignBuilderMode } from "@/utils/campaignBuilder";
 
 export default function CampaignsPage() {
   const router = useRouter();
+  const [suggestion, setSuggestion] = useState("");
   const canEdit = useCanEdit();
   const isViewer = useIsViewer();
   const { usesSesDomains } = useEmailProvider();
@@ -148,9 +150,10 @@ export default function CampaignsPage() {
             <p className="mt-1 text-sm text-slate-500">
               Create and manage your email campaigns
             </p>
+            <Guide suggest={setSuggestion} />
           </div>
           <Button
-            onClick={() => setCreateModalOpen(true)}
+            data-guide="new" onClick={() => setCreateModalOpen(true)}
             disabled={!canCreateCampaigns}
             className="rounded-lg bg-blue-600 px-5 text-white hover:bg-blue-700 disabled:opacity-60"
           >
@@ -342,6 +345,7 @@ export default function CampaignsPage() {
       {/* Create Campaign Modal */}
       <CreateCampaignModal
         open={createModalOpen}
+        suggestion={suggestion}
         onClose={() => setCreateModalOpen(false)}
         onCreated={(campaignId) => {
           setCreateModalOpen(false);

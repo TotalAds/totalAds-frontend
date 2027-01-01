@@ -1,0 +1,89 @@
+.ls-tour-card::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.ls-tour-card[data-side="center"]::before {
+  display: none;
+}
+.ls-tour-card[data-side="top"]::before {
+  bottom: -6px;
+  left: calc(var(--tip) - 7px);
+}
+.ls-tour-card[data-side="bottom"]::before {
+  top: -6px;
+  left: calc(var(--tip) - 7px);
+}
+.ls-tour-card[data-side="left"]::before {
+  right: -6px;
+  top: calc(var(--tip) - 7px);
+}
+.ls-tour-card[data-side="right"]::before {
+  left: -6px;
+  top: calc(var(--tip) - 7px);
+}
+.ls-tour-card,
+.ls-tour-hole {
+  position: absolute;
+  inset: 0 auto auto 0;
+  border-radius: 20px;
+}
+.ls-tour-card {
+  box-shadow: 0 18px 64px #0b1d4855;
+}
+.ls-tour-hole {
+  border-radius: 12px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 5px #437aff,
+    0 0 0 110vmax rgb(9 20 45 / 58%);
+}
+.ls-tour[data-mode="modal"] {
+  background: rgb(9 20 45 / 58%);
+}
+.ls-tour[data-mode="modal"] .ls-tour-hole {
+  display: none;
+}
+.ls-tour-scroll {
+  position: relative;
+  border-radius: inherit;
+  background: inherit;
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: clamp(16px, 4vw, 22px);
+}
+.ls-tour button:focus-visible {
+  outline: 2px solid #5194ff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ls-tour[data-ready] .ls-tour-card {
+    transition: transform 235ms cubic-bezier(0.22, 0.72, 0.28, 1);
+  }
+  .ls-tour[data-ready] .ls-tour-hole {
+    transition:
+      transform 220ms ease-out,
+      width 220ms ease-out,
+      height 220ms ease-out;
+  }
+  .ls-tour-step {
+    animation: ls-reveal 190ms ease-out;
+  }
+  .ls-tour[open] {
+    animation: ls-reveal 150ms ease-out;
+  }
+}
+@keyframes ls-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

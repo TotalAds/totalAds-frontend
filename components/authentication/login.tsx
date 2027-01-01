@@ -52,7 +52,7 @@ export function LoginComponent() {
         product || parseProduct(user.signupProduct ?? null);
       const redirectPath = resolvePostAuthPath(searchParams, resolvedProduct, {
         emailVerified: user.emailVerified,
-        onboardingCompleted: user.onboardingCompleted,
+        onboardingCompleted: user.onboardingCompleted || user.onboardingSkipped,
         socialOnboardingCompleted: user.socialOnboardingCompleted,
       });
       router.push(redirectPath);

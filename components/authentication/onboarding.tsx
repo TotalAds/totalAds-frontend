@@ -15,7 +15,6 @@ import {
   MARKET_CARDS,
   MARKET_CHIPS,
   clearOnboardingExited,
-  markOnboardingExited,
   migrateOnboardingProgress,
   nextStepKey,
   previousStepKey,
@@ -86,7 +85,8 @@ export function OnboardingComponent() {
     let active = true;
     apiClient
       .get("/onboarding/agency")
-      .then(({ data }) => {
+      .then(({ data: body }) => {
+        const data = body.payload ?? body;
         if (!active) return;
         set(migrateOnboardingProgress(data.progress));
         setReady(true);
@@ -161,7 +161,7 @@ export function OnboardingComponent() {
     if (stepKey === "market") trackEvent("target_market_selected");
   }
 
-  async function finishSetup(destination: string) {
+  async function finishSetup() {
     await save(
       {
         ...p,
@@ -172,9 +172,10 @@ export function OnboardingComponent() {
       },
       true,
     );
+    trackEvent("onboarding_completed", {goal:p.goal});
     clearOnboardingExited();
     await refreshUser();
-    router.push(destination);
+    router.replace("/email/dashboard");
   }
 
   const valid =
@@ -215,7 +216,8 @@ export function OnboardingComponent() {
           onClick={() =>
             run(async () => {
               await save({ ...p, exited: true });
-              markOnboardingExited();
+              await refreshUser();
+              trackEvent("onboarding_skipped");
               router.push("/email/dashboard");
             })
           }
@@ -423,18 +425,12 @@ export function OnboardingComponent() {
                   if (!state.user?.primarySendingMethod)
                     await setPrimarySendingMethodStep5(method);
                   trackEvent("mailbox_connected");
-                  await finishSetup(
-                    p.goal === "monitor" ? "/email/sending-accounts" : "/email/dashboard",
-                  );
+                  await finishSetup();
                 });
                 return null;
               }}
               onSkipForNow={async () => {
-                await run(() =>
-                  finishSetup(
-                    p.goal === "monitor" ? "/email/sending-accounts" : "/email/dashboard",
-                  ),
-                );
+                await run(finishSetup);
                 return null;
               }}
             />
